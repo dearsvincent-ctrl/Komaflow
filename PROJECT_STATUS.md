@@ -2,9 +2,13 @@
 
 ## NEXUS episode import
 
-The user reported Android supplied names 698 and 699. Chromium reproduced four panels with the original code and synthetic PNGs. The updated local audit passed with exactly two timeline panels, order preview, manual reversal, duplicate selection rejection, saved pending artwork, metadata retention, repeat import and timed bubble checks. Stored and Deflated ZIPs with nested files, WAV preview, missing audio warnings and backup recovery passed. Corrupt, unsafe, duplicate and ambiguous archives were rejected. The current renderer still uses its original canvas presets and silent video export. Physical Android retest pending.
+The user reported Android supplied names 698 and 699. Chromium reproduced four panels with the original code and synthetic PNGs. The local and hosted audits passed with exactly two timeline panels, order preview, manual reversal, duplicate selection rejection, saved pending artwork, metadata retention, repeat import and timed bubble checks. Stored and Deflated ZIPs with nested files, WAV preview, missing audio warnings and backup recovery passed. Corrupt, unsafe, duplicate and ambiguous archives were rejected. The current renderer still uses its original canvas presets and silent video export. Physical Android retest pending.
 
 ## Live on GitHub Pages
+
+[Deployment 50345035230](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50345035230) published 9bf8c12. Both hosted suites passed, including a 36-frame WebM. A separate ZIP with the exact committed episode.json and two numbered PNG placeholders loaded with zero missing or unassigned images.
+
+### Earlier release
 
 https://dearsvincent-ctrl.github.io/Komaflow/ passed python tests/pages.py and python tests/audit.py --live on deployed revision 1552c07. Chromium 156 on Linux with touch emulation verified the served HTML against the local source, manifest paths, icons, and save/reload. Synthetic file selections, filename matching, JSON imports, backup recovery, browser restart, playback, camera, bubble and effects checks passed. The hosted test downloaded a 37-frame VP8 WebM at 1280 × 720 and verified both panels in sequence. The native Android picker, Android downloads and home-screen installation remain unverified.
 
