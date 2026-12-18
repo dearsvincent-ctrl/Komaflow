@@ -1,5 +1,7 @@
 # KomaFlow status
 
+[Audio release 7956972](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50353531150) deployed successfully. Hosted Pages, visual regression and multitrack tests passed in Chromium. The six-second synthetic WebM contained VP8 and Opus. The separate stress export measured a 0.959 peak across original audio channels, music gain ratio 0.280 under speech and 1.000 after recovery. Exact NEXUS 01–10 and physical Android audio acceptance remain pending.
+
 ## Audio timeline and schema 1.1
 
 The owner confirmed the prior NEXUS 01–10 import on a physical Android device, including ordering, timing, notes and bubbles. The actual ten-panel ZIP is absent from the repository and workspace. The audio results below use a synthetic ten-panel fixture derived from the two-panel schema. No physical Android audio test has been claimed.

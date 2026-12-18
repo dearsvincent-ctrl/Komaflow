@@ -1,5 +1,7 @@
 # KomaFlow handoff
 
+[Audio release 7956972](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50353531150) deployed successfully. Hosted Pages, visual regression and multitrack tests passed in Chromium. The six-second synthetic WebM contained VP8 and Opus. The separate stress export measured a 0.959 peak across original audio channels, music gain ratio 0.280 under speech and 1.000 after recovery. Exact NEXUS 01–10 and physical Android audio acceptance remain pending.
+
 ## Audio release
 
 Read [schema 1.1 and phone controls](EPISODE_FORMAT.md) before generating packages. Existing 1.0 cue paths migrate on import. Choose either explicit audio clips or the legacy cue-driven arrangement. Do not generate a duplicate performance. Use Export → Episode ZIP to transfer edits.
