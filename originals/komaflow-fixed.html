@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>KomaFlow — Anime Motion Comic Studio</title>
+  <style>
+    :root {
+      --bg: #0e1015;
+      --card: #181c24;
+      --card-2: #222734;
+      --border: #2c3344;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #6c5ce7;
+      --accent-hover: #7d6ff0;
+      --danger: #ef4444;
+      --ok: #22c55e;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      height: 100dvh; width: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden; overscroll-behavior: none;
+    }
+    .app {
+      display: flex; flex-direction: column;
+      height: 100dvh; width: 100%; max-width: 600px; margin: 0 auto;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px; background: var(--card); border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .brand { font-weight: 800; font-size: 16px; letter-spacing: 0.3px; display: flex; align-items: center; gap: 8px; }
+    .badge { font-size: 12px; color: var(--muted); background: var(--card-2); padding: 3px 8px; border-radius: 999px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      min-height: 44px; padding: 0 14px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--card-2); color: var(--text);
+      font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none;
+      position: relative; overflow: hidden; user-select: none;
+    }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-sm { min-height: 36px; padding: 0 12px; font-size: 13px; }
+    .btn input[type="file"] {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      opacity: 0; cursor: pointer; font-size: 100px; z-index: 5;
+    }
+    .stage-wrap {
+      padding: 10px 12px 6px; display: flex; flex-direction: column; gap: 8px; flex-shrink: 0;
+    }
+    .stage {
+      position: relative; width: 100%; aspect-ratio: 16 / 9;
+      background: #000; border-radius: 12px; overflow: hidden; border: 1px solid var(--border);
+    }
+    .stage canvas { width: 100%; height: 100%; display: block; }
+    .transport {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .scrub {
+      flex: 1; accent-color: var(--accent); height: 28px;
+    }
+    main {
+      flex: 1; overflow-y: auto; padding: 10px 12px 16px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .panel-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+    }
+    .panel-card {
+      background: var(--card); border: 2px solid var(--border); border-radius: 12px;
+      overflow: hidden; cursor: pointer; position: relative;
+    }
+    .panel-card.active { border-color: var(--accent); }
+    .panel-card img {
+      width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: #111;
+    }
+    .panel-meta {
+      padding: 6px 8px; font-size: 12px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card h3 { margin: 0; font-size: 14px; color: var(--text); }
+    .card p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.4; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .row > .btn { flex: 1; }
+    label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+    input[type="text"], input[type="number"], textarea, select {
+      width: 100%; min-height: 40px; padding: 8px 10px;
+      background: var(--card-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; font-size: 14px;
+    }
+    textarea { min-height: 68px; resize: vertical; }
+    nav {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      background: var(--card); border-top: 1px solid var(--border); flex-shrink: 0;
+    }
+    nav button {
+      background: none; border: none; color: var(--muted);
+      min-height: 56px; font-size: 12px; font-weight: 600;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      cursor: pointer;
+    }
+    nav button.active { color: #fff; background: rgba(108, 92, 231, 0.16); }
+    .toast {
+      position: fixed; left: 50%; bottom: 68px; transform: translateX(-50%);
+      background: rgba(24, 28, 36, 0.96); border: 1px solid var(--border);
+      color: #fff; padding: 8px 14px; border-radius: 999px; font-size: 13px;
+      pointer-events: none; opacity: 0; transition: opacity 0.2s; z-index: 50;
+      max-width: 92vw; text-align: center;
+    }
+    .toast.show { opacity: 1; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <span>KomaFlow</span>
+        <span class="badge" id="statusBadge">0 / 0</span>
+      </div>
+      <button class="btn btn-sm btn-primary" id="saveBtn" type="button">Save</button>
+    </header>
+
+    <div class="stage-wrap">
+      <div class="stage">
+        <canvas id="stageCanvas" width="1280" height="720"></canvas>
+      </div>
+      <div class="transport">
+        <button class="btn btn-sm" id="prevBtn" type="button">Prev</button>
+        <button class="btn btn-sm btn-primary" id="playBtn" type="button">Play</button>
+        <button class="btn btn-sm" id="nextBtn" type="button">Next</button>
+        <input class="scrub" id="scrubRange" type="range" min="0" max="100" value="0" />
+      </div>
+    </div>
+
+    <main>
+      <section id="tab-panels">
+        <div class="row" style="margin-bottom: 10px;">
+          <label class="btn btn-primary" for="addImagesInput">
+            <span>+ Add Images</span>
+            <input id="addImagesInput" type="file" accept="image/*" multiple />
+          </label>
+          <button class="btn" id="addBlankBtn" type="button">+ Blank Panel</button>
+        </div>
+        <div class="panel-grid" id="panelGrid"></div>
+      </section>
+
+      <section id="tab-edit" class="hidden">
+        <div class="card">
+          <h3>Current Panel</h3>
+          <div class="row">
+            <label class="field" style="flex:1;">Title
+              <input id="editTitle" type="text" />
+            </label>
+            <label class="field" style="width:96px;">Seconds
+              <input id="editDuration" type="number" min="0.5" max="60" step="0.5" />
+            </label>
+          </div>
+          <label class="field">Narration / Notes
+            <textarea id="editNarration" placeholder="Voiceover narration for this panel..."></textarea>
+          </label>
+          <div class="row">
+            <label class="btn" for="replaceImageInput">
+              <span>Replace Image</span>
+              <input id="replaceImageInput" type="file" accept="image/*" />
+            </label>
+            <button class="btn" id="deletePanelBtn" type="button" style="color:#fca5a5;">Delete</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Camera Motion</h3>
+          <div class="row">
+            <label class="field" style="flex:1;">Start Zoom
+              <input id="camStartZoom" type="number" min="0.5" max="3" step="0.05" />
+            </label>
+            <label class="field" style="flex:1;">End Zoom
+              <input id="camEndZoom" type="number" min="0.5" max="3" step="0.05" />
+            </label>
+          </div>
+          <div class="row">
+            <label class="field" style="flex:1;">End Pan X (-0.5 to 0.5)
+              <input id="camEndX" type="number" min="-0.5" max="0.5" step="0.05" />
+            </label>
+            <label class="field" style="flex:1;">End Pan Y (-0.5 to 0.5)
+              <input id="camEndY" type="number" min="-0.5" max="0.5" step="0.05" />
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Speech Bubble</h3>
+          <label class="field">Bubble Text
+            <input id="bubbleText" type="text" placeholder="e.g. OH MY GOD!" />
+          </label>
+          <div class="row">
+            <label class="field" style="flex:1;">Style
+              <select id="bubbleType">
+                <option value="oval">Oval</option>
+                <option value="shout">Shout</option>
+                <option value="narration">Narration Box</option>
+              </select>
+            </label>
+            <label class="field" style="flex:1;">FX
+              <select id="panelFx">
+                <option value="none">None</option>
+                <option value="flash">Flash</option>
+                <option value="shake">Shake</option>
+                <option value="speedLines">Speed Lines</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-import" class="hidden">
+        <div class="card">
+          <h3>Upload Images (Batch)</h3>
+          <p>Select multiple PNG, JPEG, or WebP panels at once. They are sorted naturally (panel-02 before panel-10).</p>
+          <label class="btn btn-primary" for="batchImagesInput">
+            <span>Choose Panel Images</span>
+            <input id="batchImagesInput" type="file" accept="image/*" multiple />
+          </label>
+        </div>
+
+        <div class="card">
+          <h3>Load ChatGPT Manifest (.json)</h3>
+          <p>Imports KomaFlow v1.0 <code>episode.json</code> manifests with order, camera moves, narration, bubbles, and FX.</p>
+          <label class="btn" for="manifestInput">
+            <span>Upload Manifest (.json)</span>
+            <input id="manifestInput" type="file" accept=".json,application/json,text/plain,*/*" />
+          </label>
+          <textarea id="pasteManifest" placeholder="Or paste ChatGPT scene JSON here"></textarea><button class="btn" id="pasteManifestBtn" type="button">Import pasted JSON</button><p id="importSummary" style="color:#a7f3d0;"></p>
+        </div>
+
+        <div class="card">
+          <h3>Load Subtitles (.srt / .vtt)</h3>
+          <label class="btn" for="subtitleInput">
+            <span>Upload Subtitles</span>
+            <input id="subtitleInput" type="file" accept=".srt,.vtt,text/plain,*/*" />
+          </label>
+        </div>
+      </section>
+
+      <section id="tab-export" class="hidden">
+        <div class="card">
+          <h3>Project Backup</h3>
+          <p>Save or restore your current episode metadata as JSON.</p>
+          <div class="row">
+            <button class="btn btn-primary" id="exportJsonBtn" type="button">Download JSON</button>
+            <label class="btn" for="importBackupInput">
+              <span>Load Backup</span>
+              <input id="importBackupInput" type="file" accept=".json,application/json,text/plain,*/*" />
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Export Video</h3>
+          <p>Records the timeline using browser MediaRecorder (WebM/MP4 depending on Android Chrome support).</p>
+          <button class="btn btn-primary" id="exportVideoBtn" type="button">Record &amp; Download Video</button>
+          <p id="exportStatus"></p>
+        </div>
+      </section>
+    </main>
+
+    <nav>
+      <button type="button" class="active" data-tab="panels">Panels</button>
+      <button type="button" data-tab="edit">Edit</button>
+      <button type="button" data-tab="import">Import</button>
+      <button type="button" data-tab="export">Export</button>
+    </nav>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      const DEMO_WHITE = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><rect width="1280" height="720" fill="#ffffff"/></svg>`
+      );
+      const DEMO_VOID = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><defs><radialGradient id="g" cx="50%" cy="50%" r="70%"><stop offset="0%" stop-color="#2b2f4a"/><stop offset="100%" stop-color="#0b0d14"/></radialGradient></defs><rect width="1280" height="720" fill="url(#g)"/><circle cx="640" cy="340" r="140" fill="none" stroke="#8b5cf6" stroke-width="6"/><text x="640" y="610" font-family="sans-serif" font-size="36" fill="#e5e7eb" text-anchor="middle">THE WHITE VOID</text></svg>`
+      );
+      const DEMO_ACTION = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><rect width="1280" height="720" fill="#111827"/><polygon points="0,720 1280,120 1280,260 0,720" fill="#f43f5e" opacity="0.85"/><line x1="80" y1="640" x2="1200" y2="80" stroke="#fff" stroke-width="10"/><text x="640" y="630" font-family="sans-serif" font-size="38" fill="#fef08a" text-anchor="middle">ACTION FLASH</text></svg>`
+      );
+
+      let project = {
+        schemaVersion: "1.0",
+        projectId: "nexus",
+        episodeId: "nexus_ep001",
+        title: "NEXUS - Chapter One: Welcome",
+        aspectRatio: "16:9",
+        width: 1280,
+        height: 720,
+        fps: 30,
+        panels: [
+          {
+            id: "panel_1", order: 1, title: "Panel 1 — White Void", image: DEMO_WHITE,
+            durationSec: 4, narration: "There was nothing. Only white.",
+            camera: { start: { x: 0, y: 0, zoom: 1 }, end: { x: 0, y: 0, zoom: 1 } },
+            bubbles: [], fx: "none"
+          },
+          {
+            id: "panel_2", order: 2, title: "Panel 2 — Awakening", image: DEMO_VOID,
+            durationSec: 4, narration: "Something stirred in the distance.",
+            camera: { start: { x: 0, y: 0, zoom: 1 }, end: { x: 0, y: -0.02, zoom: 1.15 } },
+            bubbles: [{ id: "b1", type: "shout", text: "OH MY GOD!", x: 0.5, y: 0.18 }], fx: "none"
+          },
+          {
+            id: "panel_3", order: 3, title: "Panel 3 — Impact", image: DEMO_ACTION,
+            durationSec: 3, narration: "",
+            camera: { start: { x: 0, y: 0, zoom: 1.05 }, end: { x: 0.04, y: 0, zoom: 1.2 } },
+            bubbles: [], fx: "flash"
+          }
+        ],
+        subtitles: []
+      };
+
+      project.panels = [];
+      let currentIndex = 0;
+      const basename = x => String(x || '').split(/[\\/]/).pop().toLowerCase();
+      const key = x => basename(x).replace(/\.[^.]+$/, '').replace(/[-_ ]/g,'').replace(/(\d+)/g, n => String(Number(n)));
+      const asset = p => p.assetPath || p.filename || p.fileName || p.imageFile || p.imagePath || p.title || p.id;
+      const fxOn = (p,k) => typeof p.fx === 'object' ? !!p.fx?.[k] : p.fx === k;
+      function readFile(f, mode='data') { return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error || Error('Cannot read file'));mode==='text'?r.readAsText(f):r.readAsDataURL(f);}); }
+      async function readImage(f) { const src=await readFile(f); await new Promise((resolve,reject)=>{const im=new Image();im.onload=resolve;im.onerror=()=>reject(Error('Unsupported image: '+f.name));im.src=src;});return src; }
+      function refresh(){const dims={"16:9":[1280,720],"9:16":[720,1280],"1:1":[960,960]}[project.aspectRatio]||[1280,720];canvas.width=dims[0];canvas.height=dims[1];document.querySelector(".stage").style.aspectRatio=dims[0]+" / "+dims[1];currentIndex=Math.max(0,Math.min(currentIndex,project.panels.length-1));renderPanels();syncEditor();drawPanel(currentIndex,0);}
+      function normalise(p,i){return {...p,id:p.id||`panel_${i+1}`,order:i+1,title:String(p.title||`Panel ${i+1}`),durationSec:Math.max(.5,Math.min(60,Number(p.durationSec)||3.5)),camera:{...p.camera,start:{x:0,y:0,zoom:1,...p.camera?.start},end:{x:0,y:0,zoom:1.08,...p.camera?.end}},bubbles:Array.isArray(p.bubbles)?p.bubbles:[],fx:p.fx||'none',narration:Array.isArray(p.narration)?p.narration.map(n=>n.text||'').join(' '):String(p.narration||'')};}
+      function db(){return new Promise((resolve,reject)=>{const r=indexedDB.open('komaflow',1);r.onupgradeneeded=()=>r.result.createObjectStore('projects');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+      async function store(value){const d=await db();return new Promise((resolve,reject)=>{const t=d.transaction('projects',value===undefined?'readonly':'readwrite');const st=t.objectStore('projects');const r=value===undefined?st.get('current'):st.put(value,'current');t.oncomplete=()=>{d.close();resolve(r.result);};t.onerror=()=>{d.close();reject(t.error);};t.onabort=t.onerror;});}
+
+      let playing = false;
+      let playStart = 0;
+      let rafId = 0;
+      const imgCache = new Map();
+
+      const canvas = document.getElementById("stageCanvas");
+      const ctx = canvas.getContext("2d");
+      const statusBadge = document.getElementById("statusBadge");
+      const toastEl = document.getElementById("toast");
+
+      function toast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        statusBadge.textContent = `${currentIndex + 1} / ${project.panels.length}`;
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => toastEl.classList.remove("show"), 2600);
+      }
+
+      function naturalSortFiles(files) {
+        return Array.from(files).sort((a, b) =>
+          a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })
+        );
+      }
+
+      function getImg(src) {
+        if (!src) return null;
+        if (imgCache.has(src)) return imgCache.get(src);
+        const im = new Image();
+        im.onload = () => drawPanel(currentIndex, 0);
+        im.src = src;
+        imgCache.set(src, im);
+        return im;
+      }
+
+      function drawPanel(index, progress) {
+        const p = project.panels[index];
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        if (!p) return;
+
+        const im = getImg(p.image);
+        const sZoom = p.camera?.start?.zoom ?? 1;
+        const eZoom = p.camera?.end?.zoom ?? sZoom;
+        const sX = p.camera?.start?.x ?? 0;
+        const eX = p.camera?.end?.x ?? sX;
+        const sY = p.camera?.start?.y ?? 0;
+        const eY = p.camera?.end?.y ?? sY;
+
+        if(p.camera?.easing === "ease-in-out") progress=progress*progress*(3-2*progress);
+        const zoom = sZoom + (eZoom - sZoom) * progress;
+        const ox = (sX + (eX - sX) * progress) * canvas.width;
+        const oy = (sY + (eY - sY) * progress) * canvas.height;
+        const shakeX = fxOn(p,"shake") ? Math.sin(progress * 40) * 10 : 0;
+        const shakeY = fxOn(p,"shake") ? Math.cos(progress * 37) * 8 : 0;
+
+        if (im && im.complete && im.naturalWidth > 0) {
+          ctx.save();
+          ctx.translate(canvas.width / 2 + ox + shakeX, canvas.height / 2 + oy + shakeY);
+          ctx.scale(zoom, zoom);
+          const ratio = (p.fit === "fill" ? Math.max : Math.min)(canvas.width / im.naturalWidth, canvas.height / im.naturalHeight);
+          const w = im.naturalWidth * ratio;
+          const h = im.naturalHeight * ratio;
+          ctx.drawImage(im, -w / 2, -h / 2, w, h);
+          ctx.restore();
+        }
+
+        if (fxOn(p,"speedLines")) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(255,255,255,0.35)";
+          ctx.lineWidth = 3;
+          for (let i = 0; i < 24; i++) {
+            const ang = (i / 24) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.moveTo(canvas.width / 2 + Math.cos(ang) * 260, canvas.height / 2 + Math.sin(ang) * 160);
+            ctx.lineTo(canvas.width / 2 + Math.cos(ang) * 800, canvas.height / 2 + Math.sin(ang) * 600);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        if (fxOn(p,"flash") && progress < 0.25) {
+          ctx.fillStyle = `rgba(255,255,255,${(1 - progress / 0.25) * 0.7})`;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        if(fxOn(p,'vignette')){const g=ctx.createRadialGradient(canvas.width/2,canvas.height/2,canvas.height*.25,canvas.width/2,canvas.height/2,canvas.width*.65);g.addColorStop(0,'transparent');g.addColorStop(1,'rgba(0,0,0,.65)');ctx.fillStyle=g;ctx.fillRect(0,0,canvas.width,canvas.height);}
+        (p.bubbles || []).forEach(b => {
+          if (!b.text) return;
+          const bx = (b.x ?? 0.5) * canvas.width;
+          const by = (b.y ?? 0.2) * canvas.height;
+          ctx.save();
+          ctx.font = "bold 34px sans-serif";
+          const tw = ctx.measureText(b.text).width;
+          const bw = Math.max(180, tw + 56);
+          const bh = 74;
+          if (b.type === "narration") {
+            ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+            ctx.strokeStyle = "#f8fafc";
+            ctx.lineWidth = 4;
+            ctx.fillRect(bx - bw / 2, by - bh / 2, bw, bh);
+            ctx.strokeRect(bx - bw / 2, by - bh / 2, bw, bh);
+            ctx.fillStyle = "#fff";
+          } else {
+            ctx.fillStyle = "#fff";
+            ctx.strokeStyle = b.type === "shout" ? "#ef4444" : "#111";
+            ctx.lineWidth = b.type === "shout" ? 6 : 4;
+            ctx.beginPath();
+            ctx.ellipse(bx, by, bw / 2, bh / 2, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = "#111";
+          }
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(b.text, bx, by);
+          ctx.restore();
+        });
+      }
+
+      function renderPanels() {
+        const grid = document.getElementById("panelGrid");
+        grid.innerHTML = "";
+        project.panels.forEach((p, idx) => {
+          const card = document.createElement("div");
+          card.className = "panel-card" + (idx === currentIndex ? " active" : "");
+          const thumb=document.createElement('img');thumb.src=p.image||DEMO_VOID;thumb.alt=p.image?'Panel image':'Awaiting image';const meta=document.createElement('div');meta.className='panel-meta';meta.textContent=`${idx+1}. ${p.title||'Panel'} · ${p.image?(p.durationSec||3)+'s':'Missing image'}`;card.append(thumb,meta);
+          card.onclick = () => {
+            currentIndex = idx;
+            syncEditor();
+            renderPanels();
+            drawPanel(currentIndex, 0);
+          };
+          grid.appendChild(card);
+        });
+        statusBadge.textContent = `${project.panels.length ? currentIndex + 1 : 0} / ${project.panels.length}`;
+      }
+
+      function syncEditor() {
+        const p = project.panels[currentIndex];
+        if (!p) return;
+        document.getElementById("editTitle").value = p.title || "";
+        document.getElementById("editDuration").value = p.durationSec ?? 3;
+        document.getElementById("editNarration").value = p.narration || "";
+        document.getElementById("camStartZoom").value = p.camera?.start?.zoom ?? 1;
+        document.getElementById("camEndZoom").value = p.camera?.end?.zoom ?? 1;
+        document.getElementById("camEndX").value = p.camera?.end?.x ?? 0;
+        document.getElementById("camEndY").value = p.camera?.end?.y ?? 0;
+        const b = p.bubbles?.[0] || { text: "", type: "oval" };
+        document.getElementById("bubbleText").value = b.text || "";
+        document.getElementById("bubbleType").value = b.type || "oval";
+        document.getElementById("panelFx").value = typeof p.fx === "object" ? (["flash","shake","speedLines"].find(k=>fxOn(p,k))||"none") : (p.fx || "none");
+      }
+
+      function bindEditor() {
+        const up = (fn) => () => { const p = project.panels[currentIndex]; if (!p) return; fn(p); drawPanel(currentIndex, 0); renderPanels(); };
+        document.getElementById("editTitle").oninput = up(p => p.title = document.getElementById("editTitle").value);
+        document.getElementById("editDuration").oninput = up(p => p.durationSec = Math.max(0.5, parseFloat(document.getElementById("editDuration").value) || 3));
+        document.getElementById("editNarration").oninput = up(p => p.narration = document.getElementById("editNarration").value);
+        document.getElementById("camStartZoom").oninput = up(p => { p.camera = p.camera || { start: {}, end: {} }; p.camera.start.zoom = parseFloat(document.getElementById("camStartZoom").value) || 1; });
+        document.getElementById("camEndZoom").oninput = up(p => { p.camera = p.camera || { start: {}, end: {} }; p.camera.end.zoom = parseFloat(document.getElementById("camEndZoom").value) || 1; });
+        document.getElementById("camEndX").oninput = up(p => { p.camera = p.camera || { start: {}, end: {} }; p.camera.end.x = parseFloat(document.getElementById("camEndX").value) || 0; });
+        document.getElementById("camEndY").oninput = up(p => { p.camera = p.camera || { start: {}, end: {} }; p.camera.end.y = parseFloat(document.getElementById("camEndY").value) || 0; });
+        document.getElementById("bubbleText").oninput = up(p => {
+          const txt = document.getElementById("bubbleText").value;
+          const type = document.getElementById("bubbleType").value;
+          p.bubbles = [{id:"b1",x:0.5,y:0.2,...p.bubbles?.[0],type,text:txt},...(p.bubbles||[]).slice(1)];
+        });
+        document.getElementById("bubbleType").onchange = up(p => {
+          const txt = document.getElementById("bubbleText").value;
+          const type = document.getElementById("bubbleType").value;
+          p.bubbles = [{id:"b1",x:0.5,y:0.2,...p.bubbles?.[0],type,text:txt},...(p.bubbles||[]).slice(1)];
+        });
+        document.getElementById("panelFx").onchange = up(p => {const v=document.getElementById("panelFx").value;p.fx={...(typeof p.fx==="object"?p.fx:{}),flash:v==="flash",shake:v==="shake",speedLines:v==="speedLines"};});
+      }
+
+      async function handleImageFiles(fileList) {
+        stopPlay(); const files=naturalSortFiles(fileList); let added=0, matched=0; const errors=[];
+        for(const f of files){try{const src=await readImage(f);const i=project.panels.findIndex(p=>key(asset(p))===key(f.name)||key(p.id)===key(f.name));if(i>=0){project.panels[i].image=src;project.panels[i].assetPath=f.name;matched++;}else{project.panels.push(normalise({title:f.name.replace(/\.[^.]+$/,''),assetPath:f.name,image:src,id:'panel_'+Date.now()+'_'+added},project.panels.length));added++;}}catch(e){errors.push(e.message);}}
+        refresh(); const msg=`${matched} matched, ${added} added, ${errors.length} failed`; document.getElementById('importSummary').textContent=msg+(errors.length?' — '+errors.join('; '):'');toast(msg+(errors.length?' — '+errors[0]:''));
+      }
+
+      ["addImagesInput", "batchImagesInput"].forEach(id => {
+        document.getElementById(id).addEventListener("change", async (e) => {
+          try { await handleImageFiles(e.target.files); }
+          catch (err) { toast("Image load failed: " + err.message); }
+          finally { e.target.value = ""; }
+        });
+      });
+
+      document.getElementById("replaceImageInput").addEventListener("change", async (e) => {
+        try {
+          const f = e.target.files?.[0];
+          if (!f || !project.panels[currentIndex]) return;
+          const dataUrl = await new Promise((res, rej) => {
+            const r = new FileReader();
+            r.onload = () => res(r.result);
+            r.onerror = rej;
+            r.readAsDataURL(f);
+          });
+          project.panels[currentIndex].image = dataUrl;
+          renderPanels(); drawPanel(currentIndex, 0);
+          toast("Replaced panel image");
+        } catch (err) { toast("Replace failed"); }
+        finally { e.target.value = ""; }
+      });
+
+      function importManifest(data){
+        if(!Array.isArray(data.panels)||!data.panels.length)throw Error('Manifest must contain a non-empty panels array');
+        const old=project.panels; const used=new Set();
+        const incoming=data.panels.slice().sort((a,b)=>(a.order??a.index??0)-(b.order??b.index??0));
+        const panels=incoming.map((p,i)=>{const ref=asset(p);const found=old.find(q=>!used.has(q)&&q.image&&(key(asset(q))===key(ref)||key(q.id)===key(p.id||'panel_'+(i+1))));if(found)used.add(found);const embedded=typeof p.image==='string'&&p.image.startsWith('data:image/')?p.image:null;return normalise({...p,assetPath:p.assetPath||p.filename||p.fileName||p.imageFile||p.imagePath||(typeof p.image==='string'&&!embedded?p.image:undefined)||`panel-${String(i+1).padStart(2,'0')}.png`,image:embedded||found?.image||null},i);});
+        for(const q of old)if(!used.has(q)&&q.image&&!panels.some(p=>p.image===q.image))panels.push(normalise(q,panels.length));
+        stopPlay();project={...project,...data,panels};currentIndex=0;refresh();const missing=panels.filter(p=>!p.image).length;const msg=`Loaded ${incoming.length} scene slots; ${missing} awaiting images; ${panels.length-incoming.length} unmatched panels retained.`;document.getElementById('importSummary').textContent=msg;toast(msg);
+      }
+      async function handleManifest(e){try{const f=e.target.files?.[0];if(f)importManifest(JSON.parse((await readFile(f,'text')).replace(/^\uFEFF/,'')));}catch(err){toast('Import failed: '+err.message);document.getElementById('importSummary').textContent=err.message;}finally{e.target.value='';}}
+      document.getElementById('pasteManifestBtn').onclick=()=>{try{importManifest(JSON.parse(document.getElementById('pasteManifest').value.trim().replace(/^```(?:json)?\s*|\s*```$/g,'')));}catch(e){toast(e.message);}};
+      document.getElementById("manifestInput").addEventListener("change", handleManifest);
+      document.getElementById("importBackupInput").addEventListener("change", handleManifest);
+
+      document.getElementById("subtitleInput").addEventListener("change", async (e) => {
+        try {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          const text = await f.text();
+          project.subtitles = text.split(/\r?\n\r?\n/).filter(Boolean);
+          toast(`Loaded ${project.subtitles.length} subtitle blocks`);
+        } catch (err) { toast("Subtitle load failed"); }
+        finally { e.target.value = ""; }
+      });
+
+      document.getElementById("addBlankBtn").onclick = () => {
+        project.panels.push({
+          id: `panel_${Date.now()}`, order: project.panels.length + 1,
+          title: `Panel ${project.panels.length + 1}`, image: DEMO_WHITE,
+          durationSec: 3, narration: "",
+          camera: { start: { x: 0, y: 0, zoom: 1 }, end: { x: 0, y: 0, zoom: 1 } },
+          bubbles: [], fx: "none"
+        });
+        currentIndex = project.panels.length - 1;
+        renderPanels(); syncEditor(); drawPanel(currentIndex, 0);
+      };
+
+      document.getElementById("deletePanelBtn").onclick = () => {
+        if (project.panels.length <= 1) return toast("Keep at least 1 panel");
+        project.panels.splice(currentIndex, 1);
+        currentIndex = Math.max(0, currentIndex - 1);
+        renderPanels(); syncEditor(); drawPanel(currentIndex, 0);
+        toast("Panel deleted");
+      };
+
+      document.getElementById("prevBtn").onclick = () => {
+        currentIndex = Math.max(0, currentIndex - 1);
+        renderPanels(); syncEditor(); drawPanel(currentIndex, 0);
+      };
+      document.getElementById("nextBtn").onclick = () => {
+        currentIndex = Math.max(0,Math.min(project.panels.length - 1, currentIndex + 1));
+        renderPanels(); syncEditor(); drawPanel(currentIndex, 0);
+      };
+
+      document.getElementById("scrubRange").oninput = (e) => {
+        drawPanel(currentIndex, parseInt(e.target.value, 10) / 100);
+      };
+
+      function stopPlay() {
+        playing = false;
+        cancelAnimationFrame(rafId);
+        document.getElementById("playBtn").textContent = "Play";
+      }
+
+      document.getElementById("playBtn").onclick = () => {
+        if (playing) return stopPlay();
+        if (!project.panels.length) return toast("Add panels first");
+        playing = true;
+        playStart = performance.now();
+        document.getElementById("playBtn").textContent = "Pause";
+        const tick = (now) => {
+          if (!playing) return;
+          const p = project.panels[currentIndex];
+          const dur = (p?.durationSec || 3) * 1000;
+          const prog = Math.min(1, (now - playStart) / dur);
+          drawPanel(currentIndex, prog);
+          document.getElementById("scrubRange").value = Math.round(prog * 100);
+          if (prog >= 1) {
+            if (currentIndex < project.panels.length - 1) {
+              currentIndex++;
+              playStart = now;
+              renderPanels(); syncEditor();
+            } else {
+              return stopPlay();
+            }
+          }
+          rafId = requestAnimationFrame(tick);
+        };
+        rafId = requestAnimationFrame(tick);
+      };
+
+      document.getElementById('saveBtn').onclick=async()=>{try{await store(project);toast('Saved locally');}catch(e){toast('Save unavailable: export JSON backup');}};
+      document.getElementById("exportJsonBtn").onclick = () => {
+        const blob = new Blob([JSON.stringify(project, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "episode.json";
+        a.click();
+        toast("Downloaded episode.json");
+      };
+
+      document.getElementById("exportVideoBtn").onclick = async () => {
+        const st = document.getElementById("exportStatus");
+        try {
+          if (!project.panels.length || project.panels.some(p=>!p.image)) throw Error("Add all panel images first");
+          stopPlay();
+          await Promise.all(project.panels.map(p=>new Promise((resolve,reject)=>{const im=getImg(p.image);if(im.complete){im.naturalWidth?resolve():reject(Error("Image decode failed"));}else{im.addEventListener("load",resolve,{once:true});im.addEventListener("error",reject,{once:true});}})));
+          if (!canvas.captureStream || !window.MediaRecorder) {
+            st.textContent = "Video recording is not supported in this browser.";
+            return;
+          }
+          const mime = ["video/webm;codecs=vp8", "video/webm", "video/mp4"].find(m => MediaRecorder.isTypeSupported(m)) || "";
+          const stream = canvas.captureStream(30);
+          const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+          const chunks = [];
+          rec.ondataavailable = (ev) => { if (ev.data.size) chunks.push(ev.data); };
+          rec.onstop = () => {
+            const blob = new Blob(chunks, { type: mime || "video/webm" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = mime.includes("mp4") ? "komaflow.mp4" : "komaflow.webm";
+            a.click();
+            st.textContent = "Export complete!";
+            toast("Video downloaded");
+          };
+          rec.start();
+          st.textContent = "Recording timeline...";
+          for (let i = 0; i < project.panels.length; i++) {
+            const dur = (project.panels[i].durationSec || 2) * 1000;
+            const start = performance.now();
+            await new Promise(res => {
+              const step = (now) => {
+                const prog = Math.min(1, (now - start) / dur);
+                drawPanel(i, prog);
+                if (prog < 1) requestAnimationFrame(step);
+                else res();
+              };
+              requestAnimationFrame(step);
+            });
+          }
+          rec.stop();
+        } catch (err) {
+          st.textContent = "Export failed: " + err.message;
+        }
+      };
+
+      document.querySelectorAll("nav button").forEach(btn => {
+        btn.onclick = () => {
+          document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          const tab = btn.dataset.tab;
+          ["panels", "edit", "import", "export"].forEach(t => {
+            document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab);
+          });
+        };
+      });
+
+      try {
+        const saved = localStorage.getItem("komaflow_project");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed.panels) && parsed.panels.length) project = parsed;
+        }
+      } catch (_) {}
+
+      bindEditor(); refresh(); store().then(saved=>{if(saved?.panels?.length && !project.panels.length){project=saved;refresh();}}).catch(()=>{});
+    })();
+  </script>
+</body>
+</html>
