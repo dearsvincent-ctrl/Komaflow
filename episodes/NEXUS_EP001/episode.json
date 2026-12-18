@@ -1,0 +1,111 @@
+{
+  "schemaVersion": "1.0",
+  "projectId": "nexus",
+  "episodeId": "nexus_ep001",
+  "title": "NEXUS - Chapter One: Welcome",
+  "chapter": "Chapter One: Welcome",
+  "aspectRatio": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "sequences": [
+    "The White Void"
+  ],
+  "panels": [
+    {
+      "id": "panel_1",
+      "order": 1,
+      "sequence": "The White Void",
+      "image": "panels/panel-01.png",
+      "status": "approved",
+      "durationSec": 8,
+      "camera": {
+        "start": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        },
+        "end": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        },
+        "easing": "linear"
+      },
+      "narration": [
+        {
+          "id": "n1",
+          "text": "There was nothing.\nNo ground.\nNo sky.\nNo horizon.\nNo up.\nNo down.\nOnly white.",
+          "audioFile": null,
+          "startSec": 0
+        }
+      ],
+      "bubbles": [],
+      "audioCues": [],
+      "fx": {
+        "speedLines": false,
+        "flash": false,
+        "vignette": false,
+        "shake": false
+      },
+      "transition": {
+        "type": "cut",
+        "durationSec": 0
+      }
+    },
+    {
+      "id": "panel_2",
+      "order": 2,
+      "sequence": "The White Void",
+      "image": "panels/panel-02.png",
+      "status": "approved",
+      "durationSec": 4,
+      "camera": {
+        "start": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        },
+        "end": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1.12
+        },
+        "easing": "ease-in-out"
+      },
+      "narration": [],
+      "bubbles": [
+        {
+          "id": "b1",
+          "type": "shout",
+          "text": "OH MY GOD!",
+          "x": 0.5,
+          "y": 0.15,
+          "startSec": 0.5,
+          "endSec": 3.5
+        }
+      ],
+      "audioCues": [
+        {
+          "id": "d1",
+          "type": "dialogue",
+          "speaker": "player_001",
+          "text": "OH MY GOD!",
+          "file": null,
+          "startSec": 0.5
+        }
+      ],
+      "fx": {
+        "speedLines": false,
+        "flash": false,
+        "vignette": false,
+        "shake": false
+      },
+      "transition": {
+        "type": "cut",
+        "durationSec": 0
+      }
+    }
+  ],
+  "subtitles": []
+}
