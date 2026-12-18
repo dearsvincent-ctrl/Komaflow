@@ -1,8 +1,18 @@
 # KomaFlow status
 
+## Audio timeline and schema 1.1
+
+The owner confirmed the prior NEXUS 01–10 import on a physical Android device, including ordering, timing, notes and bubbles. The actual ten-panel ZIP is absent from the repository and workspace. The audio results below use a synthetic ten-panel fixture derived from the two-panel schema. No physical Android audio test has been claimed.
+
+- The Audio tab includes five roles, unlimited user-created tracks subject to device resources, editable clips, waveforms, snapping, scrolling, zoom, gains, mute, solo, fades, crossfades, music ducking and explicit narration fitting.
+- Local Chromium checks passed with tests/pages.py --local, tests/audit.py, tests/audio.py and tests/mp4.py. The audio test uses NumPy, Pillow, Playwright, Chromium, FFmpeg and ffprobe. No runtime dependencies were added.
+- Preview and export use one audio graph. Ten consecutive tones aligned with the expected alternating panel windows in the decoded 6 s VP8/Opus export. Background music, dialogue, SFX and ambience were present and the muted tone absent. A separate v1.1 overload test measured music at 28% under speech, full recovery and approximately 0.96 peak in the original decoded channels. The forced silent MP4 fallback remains VP9 on this build. Audio MP4 is unverified.
+- MP3, WAV, M4A and OGG decoded here. The suite exercised touch dragging, trim, split, duplicate, replacement, deletion, fades, seek while playing, mid-clip pause and restart, anchor changes, duration edits, confirmed fit, mute and solo controls, IndexedDB reload, ZIP restoration, portrait and landscape. Production voices and Android codec support remain unverified.
+- A five-second scheduling window shares active PCM. The reusable cache targets 48 MiB with space for a larger individual source. Whole recordings must still be decoded. Long tracks, numerous concurrent clips and backup creation can exceed phone memory. Test real projects and thermal behavior before relying on long exports. Keep the screen awake and the page visible. The ZIP limit remains 64 MiB and 512 entries.
+
 ## NEXUS episode import
 
-The user reported Android supplied names 698 and 699. Chromium reproduced four panels with the original code and synthetic PNGs. The local and hosted audits passed with exactly two timeline panels, order preview, manual reversal, duplicate selection rejection, saved pending artwork, metadata retention, repeat import and timed bubble checks. Stored and Deflated ZIPs with nested files, WAV preview, missing audio warnings and backup recovery passed. Corrupt, unsafe, duplicate and ambiguous archives were rejected. The current renderer still uses its original canvas presets and silent video export. Physical Android retest pending.
+The user reported Android supplied names 698 and 699. Chromium reproduced four panels with the original code and synthetic PNGs. The local and hosted audits passed with exactly two timeline panels, order preview, manual reversal, duplicate selection rejection, saved pending artwork, metadata retention, repeat import and timed bubble checks. Stored and Deflated ZIPs with nested files, WAV preview, missing audio warnings and backup recovery passed. Corrupt, unsafe, duplicate and ambiguous archives were rejected. This earlier import release preceded the audio timeline.
 
 ## Live on GitHub Pages
 
@@ -14,7 +24,7 @@ https://dearsvincent-ctrl.github.io/Komaflow/ passed python tests/pages.py and p
 
 ## Stability pass 1, pre-deployment
 
-No application release version was supplied. The existing manifest schema is 1.0. The app runs from docs/index.html without a build or external services. Both sources are standalone HTML. The earlier text version used localStorage and replaced artwork with placeholders during manifest import. The supplied fixed HTML added IndexedDB, pasted JSON and filename matching and was the baseline for repairs. No AI service was present.
+No application release version was supplied. The original manifest schema was 1.0. The app runs from docs/index.html without a build or external services. Both sources are standalone HTML. The earlier text version used localStorage and replaced artwork with placeholders during manifest import. The supplied fixed HTML added IndexedDB, pasted JSON and filename matching and was the baseline for repairs. No AI service was present.
 
 ## Application tests
 
@@ -31,7 +41,7 @@ Linux Chromium 156 with a 360 × 740 touch viewport reproduced these defects in 
 
 Additional passing checks in the repaired app
 
-- Single PNG, batch PNG, valid replacement, JSON file with BOM and fenced pasted JSON. Both import orders, directory paths, numeric aliases, ambiguous aliases and exact filenames exercised. Add Images tries filename matching for open slots. Unmatched files stay unassigned when slots are missing. Ordinary uploads without open slots still append. Use Replace Image to overwrite an occupied slot. Unmatched art stays on the timeline and will be included in exports.
+- Single PNG, batch PNG, valid replacement, JSON file with BOM and fenced pasted JSON. Both import orders, directory paths, numeric aliases, ambiguous aliases and exact filenames exercised. Add Images tries filename matching for open slots. Unmatched files stay unassigned when slots are missing. Ordinary uploads without open slots still append. Use Replace Image to overwrite an occupied slot. Unassigned artwork stays out of the timeline.
 - Invalid JSON, malformed bubble and corrupt embedded image did not replace the current artwork. Downloaded JSON restored the same project after clearing the editor. Saved artwork survived a full Chromium restart. Sandboxed startup and storage error messaging passed.
 - SRT block import, scrub, pause, resume, panel transitions and replay passed. Instrumented canvas calls confirmed zoom, pan with shake, shout text, speed lines, flash and vignette. No visual approval of bubble layout or frame-perfect motion comparison.
 - Export refused missing images. A two-panel 1.2 s test downloaded VP8 WebM at 1280 × 720. ffprobe counted 37 frames in the final run. FFmpeg decoded the expected color sequence. Real-time frame counts varied between runs.
@@ -41,7 +51,7 @@ Additional passing checks in the repaired app
 
 Playwright intercepts file choosers. Physical Android Files, Photos, cancellation, downloads and installation remain unverified. Direct HTTPS and embedded hosts can differ in origin, storage, file selection and download permissions. For local files the managed browser policy prevented a test. Open the deployed HTTPS URL directly in Chrome for device checks.
 
-With WebM capability masked in tests/mp4.py, Chromium downloaded an actual 1280 × 720 MP4 containing 24 VP9 frames. MP4 does not guarantee H.264 compatibility. Removing MediaRecorder in the test produced the expected unsupported message. The app prefers WebM then attempts MP4 or the browser default. Encoder availability, memory, foreground scheduling and download permissions vary. Recording is silent and real time. Subtitles and narration are metadata. Test large backups, quota failures, long videos, background interruptions, VTT, long bubble text and other browsers. Save is manual. Download JSON before clearing site data or changing origins.
+With WebM capability masked in tests/mp4.py, Chromium downloaded an actual 1280 × 720 MP4 containing 24 VP9 frames. MP4 does not guarantee H.264 compatibility. Removing MediaRecorder in the test produced the expected unsupported message. The app prefers WebM then attempts MP4 or the browser default. Encoder availability, memory, foreground scheduling and download permissions vary. Recording is real time. Text notes alone produce no audio. Test large backups, quota failures, long videos, background interruptions, VTT, long bubble text and other browsers. Save is manual. Download JSON before clearing site data or changing origins.
 
 
 ## Browser controls

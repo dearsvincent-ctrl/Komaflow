@@ -1,5 +1,9 @@
 # Approved priorities
 
+## Multitrack milestone
+
+Implemented Audio editing, shared playback, synchronized recording, panel anchoring, optional fit and schema 1.1 ZIP round trips. The previous device import milestone passed according to the owner. Next run the exact NEXUS 01–10 package through audio acceptance when available. Check long multitrack sessions, physical touch scrolling, Android decoding, export duration, audible sync and recovery on the target phone.
+
 ## NEXUS import priority
 
 Order preview, explicit manual assignment, structured manifest preservation and episode ZIP importing are implemented. Next verify Android document providers, real ZIP sizes and backup restoration on-device. See [the package guide](EPISODE_FORMAT.md).

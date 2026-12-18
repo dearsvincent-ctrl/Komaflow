@@ -29,3 +29,11 @@
 - Reproduced the Android 698/699 mismatch with synthetic PNGs and the committed NEXUS manifest. Replaced extra timeline panels with saved unassigned artwork, order previews and manual assignment.
 - Added local ZIP import with integrity checks, packaged files, audio cue labels and previews. Preserved source metadata and added timed bubble visibility.
 - Added EPISODE_FORMAT.md and expanded the regression suite for both import orders, structured metadata, bad archives and backup restoration.
+
+## Multitrack audio and package schema 1.1
+
+- Added the Audio tab, five default track roles, additional tracks, waveforms, touch dragging, editing, gain controls, mute, solo, crossfading and optional music ducking.
+- Unified visual transport and recording with Web Audio scheduling, source offsets, episode and panel anchors, and a master soft limiter. Fit to narration requires confirmation.
+- Added episode ZIP downloads, arrangement restoration, automatic migration of linked 1.0 cues and local audio caching. Existing JSON and IndexedDB workflows include audio.
+- Added tests/audio.py for synthetic ten-panel regression and decoded mix checks. Updated the original transport assertion for fractional scrub positions.
+- Recorded the owner's successful physical Android test for NEXUS 01–10 imports, panel order, timing, narration notes and bubbles. The new audio workflow still needs device acceptance.

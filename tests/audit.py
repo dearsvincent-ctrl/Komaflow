@@ -128,9 +128,9 @@ with TemporaryDirectory() as tmp,sync_playwright() as pw:
     loc('#playBtn').tap()
     page.wait_for_function("()=>Number(document.querySelector('#scrubRange').value)>15")
     loc('#playBtn').tap()
-    paused=int(loc('#scrubRange').input_value())
+    paused=float(loc('#scrubRange').input_value())
     page.wait_for_timeout(100)
-    assert int(loc('#scrubRange').input_value())==paused
+    assert float(loc('#scrubRange').input_value())==paused
     loc('#playBtn').tap()
     page.wait_for_function("()=>document.querySelector('#playBtn').textContent==='Play'",timeout=4000)
     assert loc('#statusBadge').inner_text()=='2 / 2'

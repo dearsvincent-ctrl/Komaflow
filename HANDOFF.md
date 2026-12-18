@@ -1,5 +1,11 @@
 # KomaFlow handoff
 
+## Audio release
+
+Read [schema 1.1 and phone controls](EPISODE_FORMAT.md) before generating packages. Existing 1.0 cue paths migrate on import. Choose either explicit audio clips or the legacy cue-driven arrangement. Do not generate a duplicate performance. Use Export → Episode ZIP to transfer edits.
+
+The owner verified 01–10 visual import on Android. Only the two-panel manifest is in Git. Request the private ten-panel ZIP for production acceptance if it has not arrived. Do not publish its artwork or recordings. The automated ten-panel timeline uses synthetic signals and alternating color panels. Run python tests/audio.py --sample to produce a local sample ZIP and WebM outside the checkout.
+
 ## Episode workflow
 
 Share [EPISODE_FORMAT.md](EPISODE_FORMAT.md) with the planner for ChatGPT ZIP packaging. The committed episode contains a manifest only. Automated tests use generated colored PNGs and a short synthetic WAV. Retest on Android with real artwork, both loose files and ZIP. For existing four-panel timelines, make a backup before reimporting the manifest. Verify the two correct thumbnails before applying.
@@ -16,7 +22,7 @@ Check picker behavior on a physical Android phone and record the Android version
 
 ## For the planner
 
-Use the latest main branch documents. Read PROJECT_STATUS.md and ROADMAP.md before planning features. The first release has no confirmed Android results. Keep testing and repair ahead of new scope. Confirm whether any externally generated manifests use additional filename fields before changing the schema.
+Use the latest main branch documents. Read PROJECT_STATUS.md and ROADMAP.md before planning features. The owner confirmed the original Android visual import. Keep testing and repair ahead of new scope. Confirm whether any externally generated manifests use additional filename fields before changing the schema.
 
 ## Export follow-up
 

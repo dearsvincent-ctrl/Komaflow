@@ -11,3 +11,5 @@
 - Record the video container and actual codec separately. State when a browser capability was masked to test a fallback.
 - Pages is enabled. Changes to docs/ on main publish automatically. Verify the deployment job and run python tests/audit.py --live in addition to the Pages check after application releases.
 - Preserve the NEXUS fixture and consult EPISODE_FORMAT.md for ZIP and loose import behavior. Keep unmatched artwork out of playback until explicitly assigned or appended. Retain the original manifest and structured cues in backups.
+- For audio releases run python tests/audio.py locally and with --live after deployment. Protect production episodes. Use generated tones for automated regression tests and label fixture-based evidence separately from Android or production-package acceptance.
+- Keep preview and export on the same episode clock and graph. Maintain version 1.0 import, preserve cue notes and never change panel timing automatically. Update EPISODE_FORMAT.md with schema changes.

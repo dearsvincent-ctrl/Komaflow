@@ -1,6 +1,6 @@
 # KomaFlow episode delivery
 
-Send a single ZIP to the creator. In KomaFlow open **Import → Import episode ZIP**. The creator can use **Save** or **Export → Download JSON** after checking the project. Keep production assets out of the public GitHub repository.
+Send a single ZIP to the creator. In KomaFlow open **Import → Import episode ZIP**. The creator can use **Save** or **Export → Episode ZIP** or **Download JSON** after checking the project. Keep production assets out of the public GitHub repository.
 
 ## Package layout
 
@@ -20,7 +20,7 @@ Use standard ZIP Store or Deflate, up to 512 entries including folders, 64 MiB c
 - Set panels[].image to the artwork path, e.g. `panels/panel-01.png`. Include stable id and numeric order, durationSec, camera.start and camera.end with x, y and zoom, optional easing, fx and transition.
 - Preserve narration as cue objects with id, text, startSec and audioFile. For spoken dialogue use audioCues with type, speaker, text, startSec and file. Set audioFile or file to null if there is no recording. Otherwise use a path such as `audio/voice.wav`.
 - For visible dialogue include bubbles with text, type, x, y, startSec and endSec in panel time. Coordinates are fractions of canvas size. The example's second bubble is visible from 0.5 to 3.5 seconds.
-- Additional files stay in the project. Expand the packaged files list in Import for downloads, audio previews and missing narration or dialogue recordings. Audio playback is separate from the timeline. Video export remains silent. Subtitle files are retained as attachments. The existing subtitle picker loads text blocks separately.
+- Additional files stay in the project. Expand the packaged files list in Import for downloads, audio previews and missing narration or dialogue recordings. The package list previews files individually. The Audio timeline plays and exports all audible clips together. Subtitle files are retained as attachments. The existing subtitle picker loads text blocks separately.
 - The working project uses embedded artwork and assetPath. The original manifest remains in sourceManifest. Declared dimensions are preserved separately from the existing preview and recording canvas dimensions.
 
 ## Loose files and renamed artwork
@@ -28,3 +28,43 @@ Use standard ZIP Store or Deflate, up to 512 entries including folders, 64 MiB c
 Import artwork and JSON in either order. Exact relative paths take precedence over basename and relaxed filename matching. Ambiguous artwork stays in **Import → Assign artwork**. Only empty slots are offered. **Match by order** previews remaining images in upload order (natural filename order within each batch) against remaining slots in scene order. Check the thumbnails, adjust individual selectors if needed, and tap **Apply assignments**. Unassigned images are included in saves and backups and excluded from playback. Once all slots are filled, **Add unassigned images as panels** appends extras intentionally.
 
 For an older four-panel NEXUS project, download a backup first. Reimport the original episode.json to rebuild the two scene slots, then assign 698 and 699. Reimporting resets scene edits to the incoming manifest. ZIP imports ask before replacing an open timeline and retain unused current artwork separately.
+
+## Audio arrangement in schema 1.1
+
+Keep the 1.0 panel format. Set the top-level schemaVersion to `"1.1"` and add this optional top-level field. This example expects the panel ID `panel_1` and two real recordings at the listed paths. Use JSON numbers for all times and gains.
+
+```json
+{
+  "audio": {
+    "master": 0.9,
+    "ducking": true,
+    "tracks": [
+      {"id":"n","kind":"narration","name":"Narration","volume":1,"mute":false,"solo":false},
+      {"id":"d","kind":"dialogue","name":"Dialogue"},
+      {"id":"m","kind":"music","name":"Score","volume":0.55},
+      {"id":"s","kind":"sfx","name":"Effects"},
+      {"id":"a","kind":"ambience","name":"Room tone"}
+    ],
+    "clips": [
+      {"id":"c1","trackId":"n","file":"audio/voice.wav","panelId":"panel_1","startSec":0.5,"offsetSec":0.1,"durationSec":3,"volume":1,"fadeIn":0.04,"fadeOut":0.1},
+      {"id":"c2","trackId":"m","file":"audio/music.mp3","startSec":0,"durationSec":12,"fadeIn":1,"fadeOut":1.5}
+    ]
+  }
+}
+```
+
+- Provide one or more tracks. Use unique nonempty string IDs across tracks and clips. The five supported kinds appear above. Roles may repeat, for example one dialogue track per actor. The editor creates five tracks for a fresh project and has no fixed track count.
+- Match file paths relative to episode.json. Use MP3, WAV, M4A or OGG with a codec the target browser can decode. Reuse paths to share a recording. Keep clip files inside the package. Do not embed credentials or remote URLs.
+- startSec is a nonnegative episode time unless panelId points to a unique panel. With an anchor, startSec is the delay after that panel starts. The clip can run across following panels. Editing prior panel lengths moves anchored clips while absolute times stay fixed. Deleting an anchor panel converts its clips to absolute time.
+- offsetSec is the first source second to play. durationSec is the audible length and must be positive. The sum must fit in the file. offsetSec, fadeIn and fadeOut default to zero. The two fades cannot total more than the clip duration. Crossfades use overlapping clip times and complementary linear fades.
+- Master, track and clip volumes use linear gains from 0 to 2, default 1. The editor displays percentages. Mute takes precedence over solo. With any solo enabled only soloed, unmuted tracks play. Ducking reduces music to 28% around audible narration or dialogue clips with an 80 ms attack and 300 ms recovery. The master applies soft limiting. Only the visual episode interval is exported.
+- With no audio arrangement, version 1.0 narration[].audioFile and audioCues[].file automatically create panel-anchored clips. Null paths remain text only. The file length is used unless a shorter durationSec is specified. A supplied arrangement takes precedence over cue links to avoid double playback. Missing files can be replaced or their tracks muted. An audible, unresolved file stops playback and export with a message.
+- Studio-generated ZIP backups use the reserved komaflowBackup flag, binary artwork entries, package files, structured cues and the current arrangement. Restore through Import → Import episode ZIP. Leave that flag out of externally authored packages. Backups over the ZIP limits require JSON. Save before replacing a project.
+
+## On the phone
+
+Open Audio, select a track name and tap **+ Audio**. Files are inserted consecutively from the playhead in picker order. Alternatively insert a file already in the audio library. Select a clip by tapping its waveform or using the clip list. Drag across time or between rows. Scroll on the ruler or empty space. Snap targets tenths of a second and nearby panel or clip boundaries. Turn Snap off or use numeric fields for millisecond placement.
+
+The top time field and ruler seek the episode. The existing slider scrubs the current panel. Use the leftmost transport control in Audio to return to zero. M and S toggle mute and solo. Trim in and out are source timestamps. Split uses the playhead. Duplicate places a copy immediately after the original. Crossfade shifts the next clip on the track to create the chosen overlap. To fit a panel, anchor narration to it and confirm the proposed duration. No audio import changes approved durations.
+
+Record in the foreground with the screen awake. Browser MediaRecorder chooses the available codecs. WebM with VP8 and Opus is preferred when audio is present. The final image ends the episode, so extend the final panel if a sound should finish later.

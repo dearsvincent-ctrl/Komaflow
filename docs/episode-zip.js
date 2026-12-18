@@ -96,3 +96,96 @@ async function readEpisodeZip(file) {
   }
   return {text,files};
 }
+
+// Write a portable, uncompressed ZIP. Keep each binary asset once and preserve the
+// original panel reference separately from its archive path for exact restoration.
+async function episodeBackup(project) {
+  if (!project.panels.length) throw Error('Add a panel before exporting an episode.');
+  const encoder=new TextEncoder();
+  const entries=new Map();
+  function add(path,blob) {
+    const id=path.normalize().toLowerCase();
+    if (!path || /^(\/|[a-z]:)|[\\\x00-\x1f]/i.test(path) || path.split('/').includes('..') ||
+        path.endsWith('/') || /(^|\/)episode\.json$/i.test(path) && id!=='episode.json' ||
+        encoder.encode(path).length>65535 || entries.has(id)) throw Error('Invalid or duplicate backup path: '+path);
+    entries.set(id,{path,blob});
+  }
+  function fromURL(src) {
+    const comma=src.indexOf(','),header=src.slice(0,comma),body=src.slice(comma+1);
+    if (!header.endsWith(';base64')) return new Blob([decodeURIComponent(body)]);
+    const raw=atob(body);
+    const bytes=new Uint8Array(raw.length);
+    for (let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i);
+    return new Blob([bytes]);
+  }
+  const {packageFiles=[],panels,unassigned=[],...meta}=project;
+  for (const file of packageFiles) add(file.path,fromURL(file.data));
+  const images=new Map();
+  function portable(p) {
+    if (!p.image || !/^data:image\/(png|jpeg|webp|gif|avif)[;,]/i.test(p.image)) return p;
+    if (!images.has(p.image)) {
+      const ext=p.image.split(/[;,]/)[0].split('/')[1];
+      let n=images.size+1, path;
+      do { path='artwork/image-'+n++ +'.'+ext; } while (entries.has(path.toLowerCase()));
+      add(path,fromURL(p.image));
+      images.set(p.image,path);
+    }
+    const {assetPath,...rest}=p;
+    return {...rest,image:images.get(p.image),backupAssetPath:assetPath};
+  }
+  const data={...meta,schemaVersion:'1.1',komaflowBackup:1,panels:panels.map(portable),
+    unassigned:unassigned.map(portable)};
+  add('episode.json',new Blob([JSON.stringify(data)]));
+  const local=[],directory=[];
+  let offset=0,dirSize=0;
+  if (entries.size>512) throw Error('ZIP exceeds 512 entries. Download JSON instead.');
+  const table=Uint32Array.from({length:256},(_,n)=>{
+    for (let i=0;i<8;i++) n=(n>>>1)^((n&1)?0xedb88320:0);
+    return n;
+  });
+  for (const {path,blob} of entries.values()) {
+    const name=encoder.encode(path);
+    const head=new Uint8Array(30),dir=new Uint8Array(46);
+    const h=new DataView(head.buffer),d=new DataView(dir.buffer);
+    let crc=0xffffffff;
+    for (const byte of new Uint8Array(await blob.arrayBuffer())) crc=(crc>>>8)^table[(crc^byte)&255];
+    h.setUint32(0,0x04034b50,true);
+    h.setUint16(4,20,true);
+    h.setUint16(6,0x800,true);
+    h.setUint16(12,33,true);
+    h.setUint32(14,~crc,true);
+    h.setUint32(18,blob.size,true);
+    h.setUint32(22,blob.size,true);
+    h.setUint16(26,name.length,true);
+    d.setUint32(0,0x02014b50,true);
+    d.setUint16(4,20,true);
+    dir.set(head.subarray(4),6);
+    d.setUint32(42,offset,true);
+    local.push(head,name,blob);
+    directory.push(dir,name);
+    offset+=30+name.length+blob.size;
+    dirSize+=46+name.length;
+  }
+  const end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true);
+  end.setUint16(8,entries.size,true);
+  end.setUint16(10,entries.size,true);
+  end.setUint32(12,dirSize,true);
+  end.setUint32(16,offset,true);
+  const blob=new Blob([...local,...directory,end],{type:'application/zip'});
+  if (blob.size>64*1024*1024) throw Error('ZIP exceeds the 64 MiB import limit. Download JSON instead.');
+  return blob;
+}
+
+function unpackBackup(data,images,extras) {
+  const paths=new Map(images.map(im=>[im.assetPath,im.image]));
+  function restore(panel) {
+    if (!panel.image || panel.image.startsWith('data:image/')) return panel;
+    const {backupAssetPath,...rest}=panel;
+    const image=paths.get(panel.image);
+    if (!image) throw Error('Backup artwork is missing: '+panel.image);
+    return {...rest,image,assetPath:backupAssetPath};
+  }
+  const {komaflowBackup,...meta}=data;
+  return {...meta,panels:data.panels.map(restore),unassigned:data.unassigned.map(restore),packageFiles:extras};
+}

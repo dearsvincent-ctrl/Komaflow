@@ -126,6 +126,7 @@
     #extras audio {width:100%;height:36px}
     #extras a {color:#b6acff}
   </style>
+  <link rel="stylesheet" href="./mixer.css">
 </head>
 <body>
   <div class="app">
@@ -145,7 +146,7 @@
         <button class="btn btn-sm" id="prevBtn" type="button">Prev</button>
         <button class="btn btn-sm btn-primary" id="playBtn" type="button">Play</button>
         <button class="btn btn-sm" id="nextBtn" type="button">Next</button>
-        <input class="scrub" id="scrubRange" type="range" min="0" max="100" value="0" />
+        <input class="scrub" id="scrubRange" type="range" step="0.001" min="0" max="100" value="0" />
       </div>
     </div>
 
@@ -274,12 +275,86 @@
         </div>
       </section>
 
+      <section id="tab-audio" class="hidden">
+        <div class="mixbar">
+          <button class="btn" id="rewind" aria-label="Restart episode"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M2 3h2v14H2zM17 3v14L6 10z"/></svg></button>
+          <input id="audioTime" type="number" min="0" step=".001" aria-label="Episode seconds" inputmode="decimal">
+          <span id="episodeEnd"></span>
+          <button class="btn" id="zoomOut" aria-label="Zoom out">−</button>
+          <button class="btn" id="zoomIn" aria-label="Zoom in">+</button>
+          <label><input type="checkbox" id="snap" checked> Snap</label>
+        </div>
+        <div id="timeline" aria-label="Scrollable episode timeline">
+          <div id="lanes"></div>
+        </div>
+        <p id="audioNotice" role="status"></p>
+        <div class="card">
+          <div class="row">
+            <label class="btn btn-primary">+ Audio
+              <input id="audioFiles" type="file" multiple accept="audio/*,.wav,.mp3,.m4a,.ogg">
+            </label>
+            <button class="btn" id="newTrack">+ Track</button>
+          </div>
+          <p>Files start at the playhead on the selected track. Drag clips to move them. Tap the ruler to seek.</p>
+          <div class="row">
+            <label class="field">Track<select id="trackPick"></select></label>
+            <label class="field">Role<select id="trackRole"></select></label>
+          </div>
+          <div class="row">
+            <label class="field">Track name<input type="text" id="trackName"></label>
+            <label class="field">Track volume %<input id="trackVolume" type="number" min="0" max="200"></label>
+          </div>
+          <div class="row">
+            <label class="field">Master volume %<input type="number" min="0" max="200" id="masterVolume"></label>
+            <label><input type="checkbox" id="duckMusic"> Duck music</label>
+          </div>
+          <div class="row" id="libraryRow">
+            <label class="field">Audio library<select id="library"></select></label>
+            <button class="btn" id="addExisting">Insert at time</button>
+          </div>
+        </div>
+        <div class="card" id="clipTools">
+          <h3>Clip</h3>
+          <select id="clipPick" aria-label="Select clip"></select>
+          <div class="row">
+            <label class="field">Move to track<select id="clipTrack"></select></label>
+            <label class="field">Anchor<select id="anchor"></select></label>
+          </div>
+          <div class="row">
+            <label class="field">Start in episode (s)<input type="number" step=".001" min="0" id="clipStart"></label>
+            <label class="field">Clip volume %<input type="number" min="0" max="200" id="clipVolume"></label>
+          </div>
+          <div class="row">
+            <label class="field">Trim in (s)<input type="number" step=".001" min="0" id="trimIn"></label>
+            <label class="field">Trim out (s)<input type="number" step=".001" min="0" id="trimOut"></label>
+          </div>
+          <div class="row">
+            <label class="field">Fade in (s)<input type="number" step=".001" min="0" id="fadeIn"></label>
+            <label class="field">Fade out (s)<input type="number" step=".001" min="0" id="fadeOut"></label>
+          </div>
+          <p id="clipDetails"></p>
+          <div class="row">
+            <button class="btn" id="splitClip">Split at playhead</button>
+            <button class="btn" id="duplicateClip">Duplicate</button>
+          </div>
+          <div class="row">
+            <label class="btn">Replace audio<input type="file" id="replaceClip" accept="audio/*,.wav,.mp3,.m4a,.ogg"></label>
+            <button class="btn" id="deleteClip">Delete clip</button>
+          </div>
+          <div class="row">
+            <label class="field">Overlap (s)<input type="number" id="overlap" value="0.25" min=".001" step=".001"></label>
+            <button class="btn" id="crossfade">Crossfade to next</button>
+          </div>
+          <button class="btn" id="fitNarration">Fit panel to narration…</button>
+        </div>
+      </section>
       <section id="tab-export" class="hidden">
         <div class="card">
           <h3>Project Backup</h3>
-          <p>Save or restore your current episode including artwork as JSON.</p>
+          <p>Back up the entire episode including audio. Open ZIP backups in Import.</p>
           <div class="row">
-            <button class="btn btn-primary" id="exportJsonBtn" type="button">Download JSON</button>
+            <button class="btn btn-primary" id="exportZipBtn">Episode ZIP</button>
+            <button class="btn" id="exportJsonBtn" type="button">Download JSON</button>
             <label class="btn" for="importBackupInput">
               <span>Load Backup</span>
               <input id="importBackupInput" type="file" accept=".json,application/json,text/plain,*/*" />
@@ -289,7 +364,7 @@
 
         <div class="card">
           <h3>Export Video</h3>
-          <p>Records the timeline using browser MediaRecorder (WebM/MP4 depending on Android Chrome support).</p>
+          <p>Records the picture and audible tracks in real time. Clips stop at the end of the final panel. Keep Chrome in the foreground.</p>
           <button class="btn btn-primary" id="exportVideoBtn" type="button">Record &amp; Download Video</button>
           <p id="exportStatus"></p>
         </div>
@@ -299,6 +374,7 @@
     <nav>
       <button type="button" class="active" data-tab="panels">Panels</button>
       <button type="button" data-tab="edit">Edit</button>
+      <button type="button" data-tab="audio">Audio</button>
       <button type="button" data-tab="import">Import</button>
       <button type="button" data-tab="export">Export</button>
     </nav>
@@ -307,6 +383,7 @@
   <div class="toast" id="toast" role="status"></div>
 
   <script src="./episode-zip.js"></script>
+  <script src="./mixer.js"></script>
   <script>
     (function () {
       const DEMO_WHITE = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
@@ -413,6 +490,7 @@
         canvas.height = h;
         project.width ??= w;
         project.height ??= h;
+        studio.render();
         renderAssignments();
         renderExtras();
         document.querySelector('.stage').style.aspectRatio = w + ' / ' + h;
@@ -447,7 +525,7 @@
       async function store(value){const d=await db();return new Promise((resolve,reject)=>{const t=d.transaction('projects',value===undefined?'readonly':'readwrite');const st=t.objectStore('projects');const r=value===undefined?st.get('current'):st.put(value,'current');t.oncomplete=()=>{d.close();resolve(r.result);};t.onerror=()=>{d.close();reject(t.error);};t.onabort=t.onerror;});}
 
       let playing = false;
-      let playStart = 0;
+      let position=0, session=null, clock=null, generation=0;
       let rafId = 0;
       const imgCache = new Map();
 
@@ -585,7 +663,11 @@
         statusBadge.textContent = `${project.panels.length ? currentIndex + 1 : 0} / ${project.panels.length}`;
       }
 
-      function syncEditor() {
+      function syncEditor(resetTime=true) {
+        if (resetTime) {
+          position=studio.panelStart(currentIndex);
+          studio.tick(position,true);
+        }
         scrub.value = 0;
         const p = project.panels[currentIndex];
         if (!p) return;
@@ -604,7 +686,7 @@
       }
 
       function bindEditor() {
-        const up = (fn) => () => { const p = project.panels[currentIndex]; if (!p) return; stopPlay(); fn(p); drawPanel(currentIndex, scrub.value/100); renderPanels(); };
+        const up = (fn) => () => { const p = project.panels[currentIndex]; if (!p) return; stopPlay(); fn(p); position=studio.panelStart(currentIndex)+p.durationSec*Number(scrub.value)/100; drawPanel(currentIndex, scrub.value/100); renderPanels(); };
         document.getElementById("editTitle").oninput = up(p => p.title = document.getElementById("editTitle").value);
         document.getElementById("editDuration").oninput = up(p => p.durationSec = Math.min(60,Math.max(0.5, parseFloat(document.getElementById("editDuration").value) || 3)));
         document.getElementById("editNarration").oninput = up(p => {
@@ -880,7 +962,19 @@
         const next = restore ? {...data,panels} : {...(pack ? {} : project),...data,panels,
           width:data.width,height:data.height,
           sourceManifest:data,unassigned,packageFiles};
+        if (!restore && !pack && !data.audio && !project.audio?.clips.length) delete next.audio;
+        if (!restore && !pack && !data.audio && project.audio?.clips.length) {
+          next.audio=structuredClone(project.audio);
+          for (const c of next.audio.clips) {
+            if (c.panelId!=null && !panels.some(p=>p.id===c.panelId)) {
+              c.startSec+=studio.panelStart(project.panels.findIndex(p=>p.id===c.panelId));
+              c.panelId=null;
+            }
+          }
+        }
+        studio.validate(next);
         project = next;
+        await studio.reset();
         currentIndex = 0;
         refresh();
         showAssignments();
@@ -904,7 +998,10 @@
             extras.push({path:item.path,data:await readFile(item.file)});
           }
         }
-        await importManifest(data,false,{images,extras});
+        if (data.komaflowBackup===1) {
+          if (project.panels.length && !confirm('Restore this episode backup and replace the current project?')) return;
+          await importManifest(unpackBackup(data,images,extras),true);
+        } else await importManifest(data,false,{images,extras});
       });
       picker('manifestInput','Import failed',async ([file])=>importManifest(parse(await readFile(file,'text'))));
       picker('importBackupInput','Backup restore failed',async ([file])=>{
@@ -942,6 +1039,7 @@
       document.getElementById("deletePanelBtn").onclick = () => {
         stopPlay();
         if (project.panels.length <= 1) return toast("Keep at least 1 panel");
+        studio.detach(project.panels[currentIndex]);
         project.panels.splice(currentIndex, 1);
         project.panels.forEach((p,i)=>p.order=i+1);
         currentIndex = Math.max(0, currentIndex - 1);
@@ -960,48 +1058,81 @@
         renderPanels(); syncEditor(); drawPanel(currentIndex, 0);
       };
 
-      document.getElementById("scrubRange").oninput = (e) => {
-        stopPlay();
-        drawPanel(currentIndex, parseInt(e.target.value, 10) / 100);
+      scrub.oninput = ()=>{
+        stopPlay(false);
+        position=studio.panelStart(currentIndex)+Number(scrub.value)/100*(project.panels[currentIndex]?.durationSec||0);
+        drawPanel(currentIndex,Number(scrub.value)/100);
+        studio.tick(position,true);
       };
 
-      function stopPlay() {
-        playing = false;
-        cancelAnimationFrame(rafId);
-        document.getElementById("playBtn").textContent = "Play";
-      }
-
-      document.getElementById("playBtn").onclick = () => {
-        if (playing) return stopPlay();
-        if (!project.panels.length) return toast("Add panels first");
-        if (Number(scrub.value) === 100) {
-          currentIndex = (currentIndex + 1) % project.panels.length;
-          renderPanels();
-          syncEditor();
+      function locate(t) {
+        let left=t, i=0;
+        while (i<project.panels.length-1 && left>=project.panels[i].durationSec) {
+          left-=project.panels[i++].durationSec;
         }
-        playing = true;
-        playStart = performance.now() - project.panels[currentIndex].durationSec * 10 * scrub.value;
-        document.getElementById("playBtn").textContent = "Pause";
-        const tick = (now) => {
-          if (!playing) return;
-          const p = project.panels[currentIndex];
-          const dur = (p?.durationSec || 3) * 1000;
-          const prog = Math.max(0, Math.min(1, (now - playStart) / dur));
-          drawPanel(currentIndex, prog);
-          document.getElementById("scrubRange").value = Math.round(prog * 100);
-          if (prog >= 1) {
-            if (currentIndex < project.panels.length - 1) {
-              currentIndex++;
-              playStart = now;
-              renderPanels(); syncEditor();
-            } else {
-              return stopPlay();
-            }
-          }
-          rafId = requestAnimationFrame(tick);
-        };
-        rafId = requestAnimationFrame(tick);
-      };
+        return [i,Math.min(1,Math.max(0,left/(project.panels[i]?.durationSec||1)))];
+      }
+      function displayTime(t) {
+        position=Math.min(t,studio.length());
+        const [i,progress]=locate(position);
+        if (i!==currentIndex) {
+          currentIndex=i;
+          renderPanels();
+          syncEditor(false);
+        }
+        scrub.value=progress*100;
+        drawPanel(i,progress);
+        studio.tick(position,true);
+      }
+      function seekEpisode(t) {
+        const resume=playing;
+        stopPlay(false);
+        displayTime(t);
+        if (resume && t<studio.length()) play();
+      }
+      function stopPlay(capture=true) {
+        if (capture && playing && clock) {
+          try { displayTime(clock()); } catch (error) { failure('Playback stopped',error); }
+        }
+        generation++;
+        playing=false;
+        clock=null;
+        session?.close();
+        session=null;
+        cancelAnimationFrame(rafId);
+        byId('playBtn').textContent='Play';
+      }
+      async function play() {
+        if (playing) return stopPlay();
+        if (!project.panels.length) return toast('Add panels first');
+        if (position>=studio.length()-.00001) displayTime(0);
+        const token=++generation;
+        const from=position;
+        playing=true;
+        byId('playBtn').textContent='Pause';
+        try {
+          const prepared=await studio.prepare(from);
+          if (token!==generation) { prepared?.close(); return; }
+          session=prepared;
+          session?.begin();
+          const origin=performance.now();
+          clock=session?.now || (()=>from+(performance.now()-origin)/1000);
+          const frame=()=>{
+            if (token!==generation) return;
+            try { displayTime(clock()); }
+            catch (err) { stopPlay(false); failure('Playback stopped',err); return; }
+            if (position>=studio.length()) return stopPlay(false);
+            rafId=requestAnimationFrame(frame);
+          };
+          frame();
+        } catch (err) {
+          if (token!==generation) return;
+          stopPlay(false);
+          failure('Playback failed',err);
+          byId('audioNotice').textContent=err.message;
+        }
+      }
+      byId('playBtn').onclick=play;
 
       document.getElementById('saveBtn').onclick = ()=>busy('Save failed',async ()=>{
         try { await store(project); }
@@ -1026,14 +1157,26 @@
         } catch (e) { failure('Backup failed',e); }
       };
 
+      byId('exportZipBtn').onclick=()=>busy('ZIP backup failed',async()=>{
+        const blob=await episodeBackup(project);
+        download(blob,'komaflow-episode.zip');
+        toast('ZIP download requested');
+      });
+
       async function recordTimeline(status) {
         if (!project.panels.length || project.panels.some(p=>!p.image)) throw Error('Add all panel images first.');
         if (!canvas.captureStream || !window.MediaRecorder) throw Error('Recording unavailable. Open directly in Chrome.');
-        for (const p of project.panels) await getImg(p.image).decode();
-        const stream = canvas.captureStream(30);
-        let recorder;
+        status.textContent='Preparing picture and audio…';
+        const mix=await studio.prepare(0,true);
+        let recorder,stream,interrupt;
         try {
-          for (const mimeType of ['video/webm;codecs=vp8','video/webm','video/mp4','']) {
+          for (const p of project.panels) await getImg(p.image).decode();
+          drawPanel(0,0);
+          stream=canvas.captureStream(30);
+          if (mix) stream.addTrack(mix.stream.getAudioTracks()[0]);
+          const codecs=mix ? ['video/webm;codecs=vp8,opus','video/webm','video/mp4',''] :
+            ['video/webm;codecs=vp8','video/webm','video/mp4',''];
+          for (const mimeType of codecs) {
             if (mimeType && !MediaRecorder.isTypeSupported(mimeType)) continue;
             try { recorder = new MediaRecorder(stream,mimeType ? {mimeType} : {}); break; }
             catch (e) { log('encoder unavailable',{mimeType,error:e.name}); }
@@ -1042,23 +1185,27 @@
           const chunks = [];
           recorder.ondataavailable = e=>{ if (e.data.size) chunks.push(e.data); };
           await new Promise((resolve,reject)=>{
-            let index = 0, start = performance.now();
-            recorder.onerror = e=>reject(e.error || Error('Video encoder stopped.'));
-            recorder.onstop = ()=>index === project.panels.length ? resolve() : reject(Error('Recording interrupted.'));
+            let complete=false;
+            recorder.onerror=e=>reject(e.error || Error('Video encoder stopped.'));
+            recorder.onstop=()=>complete ? resolve() : reject(Error('Recording interrupted.'));
+            interrupt=()=>{ if (document.hidden) reject(Error('Tab hidden during recording. Keep KomaFlow visible and retry.')); };
+            document.addEventListener('visibilitychange',interrupt);
             recorder.start();
-            status.textContent = 'Recording timeline… Keep this tab visible.';
+            mix?.begin();
+            const origin=performance.now(),duration=studio.length();
+            status.textContent=mix ? 'Recording picture and audio…' : 'Recording picture only…';
             function step() {
               try {
-                if (recorder.state === 'inactive') return;
-                const progress = Math.min(1,(performance.now()-start)/(project.panels[index].durationSec*1000));
-                drawPanel(index,progress);
-                if (progress === 1) {
-                  index++;
-                  if (index === project.panels.length) return recorder.stop();
-                  start = performance.now();
+                if (recorder.state==='inactive') return;
+                const t=mix ? mix.now() : (performance.now()-origin)/1000;
+                drawPanel(...locate(t));
+                if (t>=duration) {
+                  complete=true;
+                  recorder.stop();
+                  return;
                 }
-                rafId = requestAnimationFrame(step);
-              } catch (e) { reject(e); }
+                rafId=requestAnimationFrame(step);
+              } catch (error) { reject(error); }
             }
             step();
           });
@@ -1070,8 +1217,10 @@
           status.textContent = 'Recording complete. Check Downloads.';
         } finally {
           cancelAnimationFrame(rafId);
+          if (interrupt) document.removeEventListener('visibilitychange',interrupt);
           if (recorder && recorder.state !== 'inactive') recorder.stop();
-          stream.getTracks().forEach(t=>t.stop());
+          mix?.close();
+          stream?.getTracks().forEach(t=>t.stop());
           drawPanel(currentIndex,scrub.value/100);
         }
       }
@@ -1086,12 +1235,18 @@
           document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
           btn.classList.add("active");
           const tab = btn.dataset.tab;
-          ["panels", "edit", "import", "export"].forEach(t => {
+          app.classList.toggle('audio-open',tab==='audio');
+          document.querySelector('main').scrollTop=0;
+          if (tab!=='import') document.querySelectorAll('audio').forEach(el=>el.pause());
+          ["panels", "edit", "audio", "import", "export"].forEach(t => {
             document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab);
           });
+          if (tab==='audio') studio.render();
         };
       });
 
+      const studio=createMixer({project:()=>project,stop:stopPlay,seek:seekEpisode,time:()=>position,
+        toast,busy,readFile,redraw:refresh});
       bindEditor();
       refresh();
       busy('Restore failed',async ()=>{
