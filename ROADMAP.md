@@ -2,7 +2,7 @@
 
 ## Progress after stability pass 1
 
-Source preservation, inspection and the first Chromium repair cycle are complete. The checklist below remains the acceptance plan. Next priorities are GitHub Pages activation, HTTPS verification, physical Android tests, storage quota testing and long exports. See PROJECT_STATUS.md for completed cases.
+Source preservation, inspection and the first Chromium repair cycle are complete. The checklist below remains the acceptance plan. Pages activation and live Chromium checks are complete. Next priorities are physical Android tests, storage quota testing and long exports. See PROJECT_STATUS.md for completed cases.
 
 ## Phase 1 — Stability audit
 
@@ -15,6 +15,6 @@ Source preservation, inspection and the first Chromium repair cycle are complete
 
 ## Phase 2 — Direct Android access
 
-Repository and URL confirmed. The owner approved deployment with the existing Komaflow name. Check Pages eligibility and publication scope. Configure a static build for the project subpath and verify direct HTTPS navigation, reload and asset loading. Prepare a scoped web app manifest, appropriate icons and standalone launch. Test home-screen launch and update behavior on Android Chrome. Ensure updates preserve projects.
+Repository and URL confirmed. The owner approved deployment with the existing Komaflow name. Pages serves main /docs. HTTPS navigation, reload, manifest scope and icons passed in Chromium. Test home-screen launch and update behavior on Android Chrome. Ensure updates preserve projects.
 
 The Chromium fallback test is complete. Verify actual Android output codecs and playback in the target player during the device pass.

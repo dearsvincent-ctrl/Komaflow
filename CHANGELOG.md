@@ -18,3 +18,8 @@
 
 - Recorded owner approval to deploy without renaming Komaflow. Added tests/pages.py for the local project path and live release checks.
 - Local path checks passed. The initial Pages activation request returned HTTP 403 and the public URL returned 404.
+
+## First live deployment
+
+- GitHub Pages published 1552c07 from main /docs. Hosted Chromium checks passed.
+- Added --live to the regression suite. The Pages check now fetches the manifest through Chromium because the separate HTTP client could not reach the IPv6 endpoint.

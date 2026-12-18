@@ -9,3 +9,4 @@
 - Keep both source snapshots in originals/ unchanged. The working app is docs/index.html. Publish only docs/ from main in dearsvincent-ctrl/Komaflow (ID 1501797623). The owner approved this spelling. Keep KomaFlow as the application name. Check the exact /Komaflow/ path with python tests/pages.py --local before publishing and python tests/pages.py after publishing.
 - Run python tests/audit.py from the repository root. Record physical Android checks separately from automated Linux Chromium runs.
 - Record the video container and actual codec separately. State when a browser capability was masked to test a fallback.
+- Pages is enabled. Changes to docs/ on main publish automatically. Verify the deployment job and run python tests/audit.py --live in addition to the Pages check after application releases.

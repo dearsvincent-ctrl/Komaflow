@@ -42,9 +42,11 @@ def check(url):
         assert response.status == 200, (response.status, url)
         assert response.body() == (DOCS / "index.html").read_bytes(), "Unexpected site version"
         manifest_url = page.locator('link[rel="manifest"]').evaluate("el => el.href")
-        response = page.request.get(manifest_url)
-        assert response.ok
-        manifest = response.json()
+        manifest = page.evaluate("""async url => {
+            const response = await fetch(url);
+            if (!response.ok) throw Error("Manifest HTTP " + response.status);
+            return response.json();
+        }""", manifest_url)
         for field in ("id", "scope", "start_url"):
             assert urljoin(manifest_url, manifest[field]) == url
         assert manifest["display"] == "standalone"

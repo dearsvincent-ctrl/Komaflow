@@ -1,8 +1,8 @@
 # KomaFlow status
 
-## Pages readiness
+## Live on GitHub Pages
 
-The owner approved publishing the existing Komaflow repository. The app at d5a5ccc passed python tests/pages.py --local under /Komaflow/ in a fresh Chromium profile. This checked the exact HTML, manifest scope, launch path, both icon sizes and a blank panel across save and reload. GitHub denied site activation to the integration (HTTP 403). The initial live check returned HTTP 404. See HANDOFF.md for activation and verification.
+https://dearsvincent-ctrl.github.io/Komaflow/ passed python tests/pages.py and python tests/audit.py --live on deployed revision 1552c07. Chromium 156 on Linux with touch emulation verified the served HTML against the local source, manifest paths, icons, and save/reload. Synthetic file selections, filename matching, JSON imports, backup recovery, browser restart, playback, camera, bubble and effects checks passed. The hosted test downloaded a 37-frame VP8 WebM at 1280 × 720 and verified both panels in sequence. The native Android picker, Android downloads and home-screen installation remain unverified.
 
 ## Stability pass 1, pre-deployment
 

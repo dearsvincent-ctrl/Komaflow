@@ -19,6 +19,9 @@ Thread(target=server.serve_forever,daemon=True).start()
 base=f'http://127.0.0.1:{server.server_port}/'
 baseline='--original' in sys.argv
 url=base+('originals/komaflow-fixed.html' if baseline else 'docs/')
+if '--live' in sys.argv:
+    assert not baseline
+    url='https://dearsvincent-ctrl.github.io/Komaflow/'
 with TemporaryDirectory() as tmp,sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path='/usr/bin/chromium')
     page=browser.new_page(is_mobile=True,has_touch=True,viewport={'width':360,'height':740})
