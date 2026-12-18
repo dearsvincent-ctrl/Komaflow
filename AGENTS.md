@@ -10,3 +10,4 @@
 - Run python tests/audit.py from the repository root. Record physical Android checks separately from automated Linux Chromium runs.
 - Record the video container and actual codec separately. State when a browser capability was masked to test a fallback.
 - Pages is enabled. Changes to docs/ on main publish automatically. Verify the deployment job and run python tests/audit.py --live in addition to the Pages check after application releases.
+- Preserve the NEXUS fixture and consult EPISODE_FORMAT.md for ZIP and loose import behavior. Keep unmatched artwork out of playback until explicitly assigned or appended. Retain the original manifest and structured cues in backups.

@@ -50,7 +50,7 @@ with TemporaryDirectory() as tmp,sync_playwright() as pw:
     upload('batchImages',[png('panel-10.png','blue'),png('panel-02.png','orange')])
     _,two,ten=sources()
     paste({'aspectRatio':'9:16','panels':[{'image':'dir/panel-10.png'},{'filename':'a.png'}]})
-    print('filename mapping and retention',sources()==[ten,a,two],'main height',loc('main').evaluate('e=>e.clientHeight'))
+    print('filename mapping and retention',sources()==[ten,a],'main height',loc('main').evaluate('e=>e.clientHeight'))
     tab('edit')
     before=sources()
     upload('replaceImage',[dict(name='bad.png',mimeType='image/png',buffer=b'bad')])
@@ -62,7 +62,7 @@ with TemporaryDirectory() as tmp,sync_playwright() as pw:
     page.wait_for_timeout(350)
     print('restored panel count',len(sources()),errors)
     if baseline:sys.exit()
-    assert sources()==[ten,a,two] and before==sources()
+    assert sources()==[ten,a] and before==sources()
     assert loc('main').evaluate('e=>e.clientHeight')>200
     assert page.evaluate("document.querySelector('#stageCanvas').height")==1280
     tab('edit')
@@ -70,6 +70,7 @@ with TemporaryDirectory() as tmp,sync_playwright() as pw:
     replaced=sources()[0]
     assert replaced!=ten
     snap=backup()
+    assert snap['unassigned'][0]['image']==two
     assert snap['panels'][0]['assetPath']=='new.png'
     page.on('dialog',lambda d:d.accept())
     def restore(data):
@@ -83,7 +84,7 @@ with TemporaryDirectory() as tmp,sync_playwright() as pw:
     assert backup()==snap
     tab('import')
     paste({'panels':[{'bubbles':[None]}]})
-    assert sources()==[replaced,a,two]
+    assert sources()==[replaced,a]
     loc('#pasteManifest').fill('{')
     loc('#pasteManifestBtn').tap()
     assert 'Invalid JSON' in loc('#importSummary').inner_text()
@@ -152,10 +153,109 @@ with TemporaryDirectory() as tmp,sync_playwright() as pw:
     tab('import')
     paste({'panels':[{'filename':'a-01.png'},{'filename':'a1.jpg'}]})
     upload('batchImages',[png('a1.webp','red')])
-    assert len(sources())==3
+    assert len(sources())==2
     upload('batchImages',[png('a1.jpg','blue'),png('a-01.png','orange')])
+    assert sources()==[two,ten]
+    loc('#appendExtras').tap()
     assert sources()==[two,ten,a]
     print('ambiguous alias retained, exact names matched')
+    import zipfile,base64,copy,wave
+    nexus=Path('episodes/NEXUS_EP001/episode.json')
+    original=json.loads(nexus.read_text())
+    restore({'panels':[]})
+    tab('import')
+    red,blue=png('698','red'),png('699','blue')
+    red['mimeType']='application/octet-stream'
+    upload('batchImages',[blue,red])
+    assert sources()==[a,ten]
+    upload('manifest',[nexus.resolve()])
+    assert len(sources())==2 and loc('#choices select').count()==2
+    pending=backup()
+    assert pending['sourceManifest']==original and len(pending['unassigned'])==2
+    restore(pending)
+    loc('#byOrder').tap()
+    assert loc('#choices select').first.input_value()=='0'
+    assert a not in sources()
+    loc('#applyMatches').tap()
+    assert sources()==[a,ten]
+    assigned=backup()
+    assert assigned['width']==1920 and assigned['height']==1080
+    for panel,src in zip(assigned['panels'],original['panels']):
+        assert panel['assetPath']==src['image']
+        for name,value in src.items():
+            if name!='image':assert panel[name]==value,name
+    tab('import')
+    paste(original)
+    assert sources()==[a,ten]
+    restore({'panels':[]})
+    tab('import')
+    paste(original)
+    upload('batchImages',[red,blue])
+    picks=loc('#choices select')
+    picks.first.select_option('1')
+    picks.last.select_option('1')
+    loc('#applyMatches').tap()
+    assert a not in sources() and ten not in sources()
+    picks.last.select_option('0')
+    loc('#applyMatches').tap()
+    assert sources()==[ten,a]
+    print('NEXUS order preview, manual mapping, duplicate prevention and metadata passed')
+    restore({'panels':[]})
+    tab('import')
+    scene=copy.deepcopy(original)
+    scene['panels'][0]['narration'][0]['audioFile']='audio/voice.wav'
+    scene['panels'][1]['audioCues'][0]['file']='audio/voice.wav'
+    audio=BytesIO()
+    with wave.open(audio,'wb') as out:
+        out.setparams((1,2,8000,0,'NONE',''))
+        out.writeframes(bytes(1600))
+    def package(extra=None,method=zipfile.ZIP_DEFLATED):
+        buf=BytesIO()
+        with zipfile.ZipFile(buf,'w',compression=method) as z:
+            z.writestr('demo/episode.json',json.dumps(scene))
+            z.writestr('demo/panels/panel-02.png',blue['buffer'])
+            z.writestr('demo/panels/panel-01.png',red['buffer'])
+            z.writestr('demo/audio/voice.wav',audio.getvalue())
+            z.writestr('demo/notes.txt',b'notes')
+            if extra:z.writestr(extra,b'bad')
+        return dict(name='episode.zip',mimeType='application/zip',buffer=buf.getvalue())
+    upload('zip',[package()])
+    assert sources()==[a,ten],loc('#importSummary').inner_text()
+    assert loc('#extras audio').count()==1
+    assert 'Panel 2 · dialogue · 0.5s' in loc('#extras').text_content()
+    assert 'Panel 1 · narration · 0s' in loc('#extras').text_content()
+    loc('#extras summary').tap()
+    loc('#extras audio').evaluate("a=>a.play()")
+    page.wait_for_function("()=>document.querySelector('#extras audio').ended",timeout=3000)
+    snap=backup()
+    assert snap['sourceManifest']==scene and len(snap['packageFiles'])==2
+    assert base64.b64decode(snap['packageFiles'][0]['data'].split(',')[1])==audio.getvalue()
+    restore({'panels':[]})
+    restore(snap)
+    assert backup()==snap
+    tab('import')
+    for extra in ['../escape','demo/panels/invalid.png','other/episode.json','demo/PANELS/panel-01.png']:
+        upload('zip',[package(extra)])
+        assert 'failed' in loc('#importSummary').inner_text()
+        assert sources()==[a,ten]
+    corrupt=package(method=zipfile.ZIP_STORED)
+    corrupt['buffer']=corrupt['buffer'].replace(b'notes\x50\x4b',b'wrong\x50\x4b')
+    upload('zip',[corrupt])
+    assert 'failed' in loc('#importSummary').inner_text()
+    upload('zip',[package(method=zipfile.ZIP_STORED)])
+    assert backup()==snap
+    incomplete=copy.deepcopy(snap)
+    incomplete['packageFiles']=[]
+    restore(incomplete)
+    tab('import')
+    assert '1 missing audio' in loc('#extras summary').inner_text()
+    restore(snap)
+    tab('edit')
+    loc('#nextBtn').tap()
+    assert not any(op[0]=='fillText' for op in seek(0))
+    assert any(op[:2]==['fillText','OH MY GOD!'] for op in seek(50))
+    assert not any(op[0]=='fillText' for op in seek(100))
+    print('ZIP stored/deflated, wrapped folders, audio, backup, bad packages and timed dialogue passed')
     page.goto(url)
     page.set_content('<iframe sandbox="allow-scripts" src="'+url+'"></iframe>')
     frame=page.frames[-1]

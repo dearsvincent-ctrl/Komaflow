@@ -1,5 +1,9 @@
 # KomaFlow status
 
+## NEXUS episode import
+
+The user reported Android supplied names 698 and 699. Chromium reproduced four panels with the original code and synthetic PNGs. The updated local audit passed with exactly two timeline panels, order preview, manual reversal, duplicate selection rejection, saved pending artwork, metadata retention, repeat import and timed bubble checks. Stored and Deflated ZIPs with nested files, WAV preview, missing audio warnings and backup recovery passed. Corrupt, unsafe, duplicate and ambiguous archives were rejected. The current renderer still uses its original canvas presets and silent video export. Physical Android retest pending.
+
 ## Live on GitHub Pages
 
 https://dearsvincent-ctrl.github.io/Komaflow/ passed python tests/pages.py and python tests/audit.py --live on deployed revision 1552c07. Chromium 156 on Linux with touch emulation verified the served HTML against the local source, manifest paths, icons, and save/reload. Synthetic file selections, filename matching, JSON imports, backup recovery, browser restart, playback, camera, bubble and effects checks passed. The hosted test downloaded a 37-frame VP8 WebM at 1280 × 720 and verified both panels in sequence. The native Android picker, Android downloads and home-screen installation remain unverified.
@@ -16,14 +20,14 @@ Linux Chromium 156 with a 360 × 740 touch viewport reproduced these defects in 
 
 | Case | Original | Repaired |
 | --- | --- | --- |
-| Reordered manifest using image as filename | Wrong mapping | Correct artwork and unmatched panel retained |
+| Reordered manifest using image as filename | Wrong mapping | Correct artwork and unused image held outside timeline |
 | Corrupt image replacement | Valid artwork overwritten | Previous image intact |
 | Legacy localStorage alongside newer IndexedDB save | One stale panel | Three current panels |
 | 9:16 project | 26 px editing area | 300 px editing area |
 
 Additional passing checks in the repaired app
 
-- Single PNG, batch PNG, valid replacement, JSON file with BOM and fenced pasted JSON. Both import orders, directory paths, numeric aliases, ambiguous aliases and exact filenames exercised. Add Images fills missing slots or appends. Use Replace Image to overwrite an occupied slot. Unmatched art stays on the timeline and will be included in exports.
+- Single PNG, batch PNG, valid replacement, JSON file with BOM and fenced pasted JSON. Both import orders, directory paths, numeric aliases, ambiguous aliases and exact filenames exercised. Add Images tries filename matching for open slots. Unmatched files stay unassigned when slots are missing. Ordinary uploads without open slots still append. Use Replace Image to overwrite an occupied slot. Unmatched art stays on the timeline and will be included in exports.
 - Invalid JSON, malformed bubble and corrupt embedded image did not replace the current artwork. Downloaded JSON restored the same project after clearing the editor. Saved artwork survived a full Chromium restart. Sandboxed startup and storage error messaging passed.
 - SRT block import, scrub, pause, resume, panel transitions and replay passed. Instrumented canvas calls confirmed zoom, pan with shake, shout text, speed lines, flash and vignette. No visual approval of bubble layout or frame-perfect motion comparison.
 - Export refused missing images. A two-panel 1.2 s test downloaded VP8 WebM at 1280 × 720. ffprobe counted 37 frames in the final run. FFmpeg decoded the expected color sequence. Real-time frame counts varied between runs.

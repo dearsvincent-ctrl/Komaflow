@@ -23,3 +23,9 @@
 
 - GitHub Pages published 1552c07 from main /docs. Hosted Chromium checks passed.
 - Added --live to the regression suite. The Pages check now fetches the manifest through Chromium because the separate HTTP client could not reach the IPv6 endpoint.
+
+## Episode importing
+
+- Reproduced the Android 698/699 mismatch with synthetic PNGs and the committed NEXUS manifest. Replaced extra timeline panels with saved unassigned artwork, order previews and manual assignment.
+- Added local ZIP import with integrity checks, packaged files, audio cue labels and previews. Preserved source metadata and added timed bubble visibility.
+- Added EPISODE_FORMAT.md and expanded the regression suite for both import orders, structured metadata, bad archives and backup restoration.

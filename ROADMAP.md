@@ -1,5 +1,9 @@
 # Approved priorities
 
+## NEXUS import priority
+
+Order preview, explicit manual assignment, structured manifest preservation and episode ZIP importing are implemented. Next verify Android document providers, real ZIP sizes and backup restoration on-device. See [the package guide](EPISODE_FORMAT.md).
+
 ## Progress after stability pass 1
 
 Source preservation, inspection and the first Chromium repair cycle are complete. The checklist below remains the acceptance plan. Pages activation and live Chromium checks are complete. Next priorities are physical Android tests, storage quota testing and long exports. See PROJECT_STATUS.md for completed cases.

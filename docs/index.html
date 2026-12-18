@@ -119,6 +119,12 @@
     }
     .toast.show { opacity: 1; }
     .hidden { display: none !important; }
+    #matching, #extras {overflow-wrap:anywhere}
+    #choices .field {min-width:0; flex:1}
+    #choices img {width:76px;height:54px;object-fit:contain;background:#101218;border-radius:6px}
+    #matching select {min-width:0}
+    #extras audio {width:100%;height:36px}
+    #extras a {color:#b6acff}
   </style>
 </head>
 <body>
@@ -224,6 +230,22 @@
       </section>
 
       <section id="tab-import" class="hidden">
+        <div class="card hidden" id="matching">
+          <h3>Assign artwork</h3>
+          <p id="matchInfo"></p>
+          <button id="byOrder" class="btn">Match by order</button>
+          <div id="choices"></div>
+          <button class="btn btn-primary" id="applyMatches">Apply assignments</button>
+          <button class="btn" id="appendExtras">Add unassigned images as panels</button>
+        </div>
+        <div class="card">
+          <h3>Episode ZIP</h3>
+          <p>Include episode.json and its artwork folders. Audio and extra files stay in the project. Up to 64 MiB unpacked.</p>
+          <label class="btn btn-primary">Import episode ZIP
+            <input id="zipInput" type="file" accept=".zip,application/zip,application/x-zip-compressed,*/*" />
+          </label>
+          <details class="hidden" id="extras"><summary></summary><div></div></details>
+        </div>
         <div class="card">
           <h3>Upload Images (Batch)</h3>
           <p>Select multiple PNG, JPEG, or WebP panels at once. They are sorted naturally (panel-02 before panel-10).</p>
@@ -284,6 +306,7 @@
 
   <div class="toast" id="toast" role="status"></div>
 
+  <script src="./episode-zip.js"></script>
   <script>
     (function () {
       const DEMO_WHITE = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
@@ -376,7 +399,8 @@
         let src = await readFile(file);
         // Some Android document providers omit the MIME type.
         if (!embedded(src)) {
-          const ext = file.name.split('.').pop().toLowerCase();
+          const ext = src.includes(',iVBORw0KGgo') ? 'png' : src.includes(',/9j/') ? 'jpg' :
+            file.name.split('.').pop().toLowerCase();
           if (!['png','jpg','jpeg','webp','gif','avif'].includes(ext)) throw Error('Unsupported image format');
           src = src.replace(/^data:[^;]*;/, 'data:image/' + (ext === 'jpg' ? 'jpeg' : ext) + ';');
         }
@@ -385,8 +409,12 @@
       }
       function refresh() {
         const [w,h] = new Map([['9:16',[720,1280]],['1:1',[960,960]]]).get(project.aspectRatio) || [1280,720];
-        project.width = canvas.width = w;
-        project.height = canvas.height = h;
+        canvas.width = w;
+        canvas.height = h;
+        project.width ??= w;
+        project.height ??= h;
+        renderAssignments();
+        renderExtras();
         document.querySelector('.stage').style.aspectRatio = w + ' / ' + h;
         currentIndex = Math.max(0,Math.min(currentIndex,project.panels.length-1));
         const live = new Set(project.panels.map(p=>p.image));
@@ -401,11 +429,11 @@
         if (p.bubbles != null && (!Array.isArray(p.bubbles) || p.bubbles.some(b=>!b || typeof b !== 'object'))) {
           throw Error('Invalid bubbles in panel ' + (i+1));
         }
-        return {...p, id:p.id || 'panel_'+(i+1), order:i+1, title:String(p.title || 'Panel '+(i+1)),
+        return {...p, id:p.id || 'panel_'+(i+1), order:p.order ?? i+1, title:String(p.title || 'Panel '+(i+1)),
           durationSec:Math.max(.5,Math.min(60,number(p.durationSec,3.5))),
           camera:{...p.camera,start:point(p.camera?.start,1),end:point(p.camera?.end,1.08)},
           bubbles:p.bubbles || [], fx:p.fx || 'none',
-          narration:Array.isArray(p.narration) ? p.narration.map(n=>n?.text||'').join(' ') : String(p.narration||'')};
+          narration:p.narration ?? ''};
       }
       function db() {
         return new Promise((resolve,reject)=>{
@@ -466,6 +494,7 @@
         const sY = p.camera?.start?.y ?? 0;
         const eY = p.camera?.end?.y ?? sY;
 
+        const seconds = progress * p.durationSec;
         if(p.camera?.easing === "ease-in-out") progress=progress*progress*(3-2*progress);
         const zoom = sZoom + (eZoom - sZoom) * progress;
         const ox = (sX + (eX - sX) * progress) * canvas.width;
@@ -505,7 +534,7 @@
 
         if(fxOn(p,'vignette')){const g=ctx.createRadialGradient(canvas.width/2,canvas.height/2,canvas.height*.25,canvas.width/2,canvas.height/2,canvas.width*.65);g.addColorStop(0,'transparent');g.addColorStop(1,'rgba(0,0,0,.65)');ctx.fillStyle=g;ctx.fillRect(0,0,canvas.width,canvas.height);}
         (p.bubbles || []).forEach(b => {
-          if (!b.text) return;
+          if (!b.text || seconds < (b.startSec ?? 0) || seconds > (b.endSec ?? Infinity)) return;
           const bx = (b.x ?? 0.5) * canvas.width;
           const by = (b.y ?? 0.2) * canvas.height;
           ctx.save();
@@ -562,7 +591,8 @@
         if (!p) return;
         document.getElementById("editTitle").value = p.title || "";
         document.getElementById("editDuration").value = p.durationSec ?? 3;
-        document.getElementById("editNarration").value = p.narration || "";
+        document.getElementById("editNarration").value = Array.isArray(p.narration)
+          ? p.narration.map(n=>n?.text ?? n ?? '').join('\n') : p.narration || "";
         document.getElementById("camStartZoom").value = p.camera?.start?.zoom ?? 1;
         document.getElementById("camEndZoom").value = p.camera?.end?.zoom ?? 1;
         document.getElementById("camEndX").value = p.camera?.end?.x ?? 0;
@@ -577,7 +607,16 @@
         const up = (fn) => () => { const p = project.panels[currentIndex]; if (!p) return; stopPlay(); fn(p); drawPanel(currentIndex, scrub.value/100); renderPanels(); };
         document.getElementById("editTitle").oninput = up(p => p.title = document.getElementById("editTitle").value);
         document.getElementById("editDuration").oninput = up(p => p.durationSec = Math.min(60,Math.max(0.5, parseFloat(document.getElementById("editDuration").value) || 3)));
-        document.getElementById("editNarration").oninput = up(p => p.narration = document.getElementById("editNarration").value);
+        document.getElementById("editNarration").oninput = up(p => {
+          const text = document.getElementById("editNarration").value;
+          if (!Array.isArray(p.narration)) { p.narration = text; return; }
+          if (!p.narration.length) p.narration.push({text:'',startSec:0});
+          const lines = text.split('\n');
+          p.narration = p.narration.map((cue,i)=>{
+            const count = i === p.narration.length-1 ? lines.length : String(cue?.text || '').split('\n').length;
+            return {...cue,text:lines.splice(0,count).join('\n')};
+          });
+        });
         document.getElementById("camStartZoom").oninput = up(p => { p.camera = p.camera || { start: {}, end: {} }; p.camera.start.zoom = parseFloat(document.getElementById("camStartZoom").value) || 1; });
         document.getElementById("camEndZoom").oninput = up(p => { p.camera = p.camera || { start: {}, end: {} }; p.camera.end.zoom = parseFloat(document.getElementById("camEndZoom").value) || 1; });
         document.getElementById("camEndX").oninput = up(p => { p.camera = p.camera || { start: {}, end: {} }; p.camera.end.x = parseFloat(document.getElementById("camEndX").value) || 0; });
@@ -600,12 +639,13 @@
       function matchSlots(slots, sources) {
         const matches = new Map();
         const used = new Set();
-        for (const compare of [basename,key]) {
+        for (const compare of [pathKey,basename,key]) {
           for (const slot of slots) {
             if (matches.has(slot)) continue;
             const value = compare(asset(slot));
             if (!value) continue;
             const candidates = sources.filter(s=>compare(asset(s)) === value);
+            if (compare !== pathKey && candidates.some(s=>used.has(s))) continue;
             if (candidates.length !== 1) continue;
             if (compare === key && slots.some(s=>key(asset(s))===value && basename(asset(s))!==basename(asset(slot)))) continue;
             matches.set(slot,candidates[0]);
@@ -624,6 +664,136 @@
         return {matches,used};
       }
 
+      const pathKey = path => String(path).replaceAll('\\','/').replace(/^(\.\/)+/,'').normalize().toLowerCase();
+      const byId = id=>document.getElementById(id);
+      function attach(slot,source) {
+        slot.image = source.image;
+        slot.uploadName = source.uploadName || asset(source);
+        if (slot.useTitleFallback) slot.assetPath = asset(source);
+        delete slot.useTitleFallback;
+      }
+      function appendImage(source) {
+        const index = project.panels.length;
+        const title = source.title || asset(source).split('/').pop().replace(/\.[^.]+$/,'');
+        project.panels.push(normalise({...source,title,order:index+1,id:source.id || 'panel_'+Date.now()+'_'+index},index));
+      }
+      function renderAssignments() {
+        const pool = project.unassigned || [];
+        const slots = project.panels.filter(p=>!p.image);
+        const card = byId('matching');
+        card.classList.toggle('hidden',!pool.length);
+        const choices = byId('choices');
+        choices.replaceChildren();
+        if (!pool.length) {
+          for (const id of ['byOrder','applyMatches','appendExtras']) byId(id).onclick = null;
+          return;
+        }
+        byId('matchInfo').textContent = pool.length+' unassigned image(s). '+(slots.length ?
+          'Preview the upload order or choose images manually. Only empty slots change.' :
+          'These images are saved separately from the timeline.');
+        for (const id of ['byOrder','applyMatches']) byId(id).classList.toggle('hidden',!slots.length);
+        byId('appendExtras').classList.toggle('hidden',!!slots.length);
+        const rows = slots.map(slot=>{
+          const row = document.createElement('div');
+          row.className = 'row';
+          const thumb = document.createElement('img');
+          thumb.alt = 'Empty';
+          const label = document.createElement('label');
+          label.className = 'field';
+          label.textContent = (project.panels.indexOf(slot)+1)+'. '+asset(slot);
+          const select = document.createElement('select');
+          select.add(new Option('Choose an image',''));
+          pool.forEach((source,i)=>select.add(new Option((i+1)+' · '+asset(source),String(i))));
+          select.onchange = ()=>{
+            const source = pool[select.value];
+            if (source) thumb.src = source.image;
+            else thumb.removeAttribute('src');
+            thumb.alt = source ? asset(source) : 'Empty';
+          };
+          label.append(select);
+          row.append(thumb,label);
+          choices.append(row);
+          return {slot,select};
+        });
+        byId('byOrder').onclick = ()=>{
+          rows.forEach(({select},i)=>{
+            select.value = i < pool.length ? String(i) : '';
+            select.onchange();
+          });
+        };
+        byId('applyMatches').onclick = ()=>{
+          const selected = rows.filter(r=>r.select.value !== '');
+          const used = new Set(selected.map(r=>pool[r.select.value]));
+          if (!used.size) return toast('Choose images or tap Match by order first.');
+          if (used.size !== selected.length) return toast('Choose a different image for each slot.');
+          stopPlay();
+          for (const {slot,select} of selected) attach(slot,pool[select.value]);
+          project.unassigned = pool.filter(s=>!used.has(s));
+          refresh();
+          report(used.size+' assigned. '+project.unassigned.length+' unassigned.');
+        };
+        byId('appendExtras').onclick = ()=>{
+          stopPlay();
+          pool.forEach(appendImage);
+          project.unassigned = [];
+          refresh();
+          report(pool.length+' panels added.');
+        };
+      }
+      function renderExtras() {
+        const extras = project.packageFiles || [];
+        const box = byId('extras');
+        const refs = new Map();
+        project.panels.forEach((panel,i)=>{
+          for (const [kind,cues] of [['narration',panel.narration],['audio',panel.audioCues]]) {
+            if (!Array.isArray(cues)) continue;
+            for (const cue of cues) {
+              const path = cue?.audioFile || cue?.file;
+              if (!path || typeof path !== 'string') continue;
+              const key = pathKey(path);
+              if (!refs.has(key)) refs.set(key,{path,labels:[]});
+              refs.get(key).labels.push('Panel '+(i+1)+' · '+(cue.type || kind)+' · '+(cue.startSec ?? 0)+'s');
+            }
+          }
+        });
+        const paths = new Set(extras.map(f=>pathKey(f.path)));
+        const missing = [...refs].filter(([key])=>!paths.has(key));
+        box.classList.toggle('hidden',!extras.length && !missing.length);
+        box.querySelector('summary').textContent = extras.length+' packaged files'+
+          (missing.length ? ' · '+missing.length+' missing audio files' : '');
+        const list = box.querySelector('div');
+        list.replaceChildren();
+        for (const [,ref] of missing) {
+          const warning = document.createElement('p');
+          warning.textContent = 'Missing '+ref.path+' — '+ref.labels.join(', ');
+          list.append(warning);
+        }
+        for (const item of extras) {
+          const ref = refs.get(pathKey(item.path));
+          if (ref) {
+            const description = document.createElement('p');
+            description.textContent = ref.labels.join(', ');
+            list.append(description);
+          }
+          const a = document.createElement('a');
+          a.textContent = item.path;
+          a.href = item.data;
+          a.download = item.path.split('/').pop();
+          list.append(a,document.createElement('br'));
+          if (item.data.startsWith('data:audio/')) {
+            const player = document.createElement('audio');
+            player.controls = true;
+            player.preload = 'none';
+            player.src = item.data;
+            list.append(player);
+          }
+        }
+      }
+      function showAssignments() {
+        if (!project.unassigned?.length) return;
+        document.querySelector('[data-tab="import"]').onclick();
+        document.querySelector('main').scrollTop = 0;
+      }
       async function handleImageFiles(list) {
         const sources = [], errors = [];
         for (const file of naturalSortFiles(list)) {
@@ -632,19 +802,17 @@
         }
         const slots = project.panels.filter(p=>!p.image);
         const {matches,used} = matchSlots(slots,sources);
-        for (const [slot,source] of matches) {
-          Object.assign(slot,source);
-          delete slot.useTitleFallback;
-        }
+        for (const [slot,source] of matches) attach(slot,source);
         let added = 0;
         for (const source of sources) {
           if (used.has(source)) continue;
-          const title = source.assetPath.replace(/\.[^.]+$/,'');
-          project.panels.push(normalise({...source,title,id:'panel_'+Date.now()+'_'+added++},project.panels.length));
+          if (slots.length) (project.unassigned ??= []).push(source);
+          else { appendImage(source); added++; }
         }
         refresh();
+        showAssignments();
         log('images',{added,matched:matches.size,failed:errors.length});
-        report(matches.size+' matched, '+added+' added, '+errors.length+' failed. '+errors.join(' / '));
+        report(matches.size+' matched, '+added+' added, '+(project.unassigned?.length||0)+' unassigned, '+errors.length+' failed. '+errors.join(' / '));
       }
 
       function picker(id,action,work) {
@@ -660,13 +828,13 @@
         const panel = project.panels[currentIndex];
         if (!panel) throw Error('Select or add a panel first.');
         const image = await readImage(file);
-        Object.assign(panel,{image,assetPath:file.name});
+        Object.assign(panel,{image,assetPath:file.name,uploadName:file.name});
         delete panel.useTitleFallback;
         refresh();
         toast('Replaced panel image');
       });
 
-      async function importManifest(data,restore=false) {
+      async function importManifest(data,restore=false,pack=null) {
         if (!Array.isArray(data?.panels) || (!data.panels.length && !restore))
           throw Error('Expected a non-empty panels array.');
         if (data.panels.some(p=>!p || typeof p !== 'object' || Array.isArray(p)))
@@ -684,30 +852,60 @@
             image:embedded(p.image) ? p.image : null},i);
         });
         for (const p of panels) if (p.image) await validateImage(p.image);
+        const unassigned = restore ? data.unassigned ?? [] : [];
+        const packageFiles = restore ? data.packageFiles ?? [] : pack?.extras ?? project.packageFiles ?? [];
+        if (!Array.isArray(packageFiles) || packageFiles.some(f=>typeof f?.path !== 'string' ||
+            typeof f.data !== 'string' || !/^data:[\w.+/-]+;base64,/.test(f.data)))
+          throw Error('Invalid packaged file in backup.');
+        if (!Array.isArray(unassigned)) throw Error('Invalid unassigned artwork.');
+        for (const q of unassigned) {
+          if (!embedded(q?.image)) throw Error('Invalid artwork in backup.');
+          await validateImage(q.image);
+        }
         if (!restore) {
-          const old = project.panels.filter(p=>p.image);
-          const {matches,used} = matchSlots(panels.filter(p=>!p.image),old);
-          for (const [slot,source] of matches) {
-            slot.image = source.image;
-            if (slot.useTitleFallback) slot.assetPath = asset(source);
-            delete slot.useTitleFallback;
-          }
-          for (const q of old) {
-            if (!used.has(q) && !panels.some(p=>p.image===q.image && basename(asset(p))===basename(asset(q))))
-              panels.push(normalise(q,panels.length));
+          const old = [...project.panels.filter(p=>p.image),...(project.unassigned||[])];
+          const candidates = pack ? [pack.images,old] : [old];
+          for (const sources of candidates) {
+            const {matches,used} = matchSlots(panels.filter(p=>!p.image),sources);
+            for (const [slot,source] of matches) attach(slot,source);
+            for (const q of sources) {
+              if (used.has(q) || [...panels,...unassigned].some(p=>p.image===q.image &&
+                  pathKey(asset(p))===pathKey(asset(q)))) continue;
+              unassigned.push(q);
+            }
           }
         }
-        project = restore ? {...data,panels} : {...project,...data,panels};
+        const missing = panels.filter(p=>!p.image).length;
+        if (pack && project.panels.length && !confirm('Open this ZIP as a new episode? Current artwork will be kept, but unsaved scene edits and other package files will be replaced.')) return;
+        const next = restore ? {...data,panels} : {...(pack ? {} : project),...data,panels,
+          width:data.width,height:data.height,
+          sourceManifest:data,unassigned,packageFiles};
+        project = next;
         currentIndex = 0;
         refresh();
-        const missing = panels.filter(p=>!p.image).length;
-        log(restore?'restore':'manifest',{slots:incoming.length,missing,retained:panels.length-incoming.length});
+        showAssignments();
+        log(restore?'restore':'manifest',{slots:incoming.length,missing,unassigned:unassigned.length});
         report(restore ? 'Restored '+panels.length+' panels' :
-          incoming.length+' slots, '+missing+' awaiting images, '+(panels.length-incoming.length)+' unmatched retained.');
+          incoming.length+' slots, '+missing+' awaiting images, '+unassigned.length+' unassigned, '+packageFiles.length+' extra files.');
       }
       function parse(text) {
         return JSON.parse(text.trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));
       }
+      picker('zipInput','ZIP import failed',async ([file])=>{
+        report('Checking episode ZIP…');
+        if (typeof readEpisodeZip !== 'function') throw Error('Reload KomaFlow to load ZIP support.');
+        const {text,files} = await readEpisodeZip(file);
+        const data = parse(text);
+        const images = [], extras = [];
+        for (const item of files) {
+          if (item.file.type.startsWith('image/')) {
+            images.push({assetPath:item.path,image:await readImage(item.file)});
+          } else {
+            extras.push({path:item.path,data:await readFile(item.file)});
+          }
+        }
+        await importManifest(data,false,{images,extras});
+      });
       picker('manifestInput','Import failed',async ([file])=>importManifest(parse(await readFile(file,'text'))));
       picker('importBackupInput','Backup restore failed',async ([file])=>{
         const data = parse(await readFile(file,'text'));
@@ -738,7 +936,7 @@
           bubbles: [], fx: "none"
         });
         currentIndex = project.panels.length - 1;
-        renderPanels(); syncEditor(); drawPanel(currentIndex, 0);
+        refresh();
       };
 
       document.getElementById("deletePanelBtn").onclick = () => {

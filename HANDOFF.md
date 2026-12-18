@@ -1,5 +1,9 @@
 # KomaFlow handoff
 
+## Episode workflow
+
+Share [EPISODE_FORMAT.md](EPISODE_FORMAT.md) with the planner for ChatGPT ZIP packaging. The committed episode contains a manifest only. Automated tests use generated colored PNGs and a short synthetic WAV. Retest on Android with real artwork, both loose files and ZIP. For existing four-panel timelines, make a backup before reimporting the manifest. Verify the two correct thumbnails before applying.
+
 The first repair pass is complete. Both attachments are preserved in commit 7c208a2. The working copy is based on komaflow-fixed.html because it already supported pasted manifests, IndexedDB, portrait scenes and combined effects. See PROJECT_STATUS.md for test evidence and limitations.
 
 ## Live deployment
