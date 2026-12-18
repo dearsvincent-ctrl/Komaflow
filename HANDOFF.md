@@ -14,4 +14,4 @@ Use the latest main branch documents. Read PROJECT_STATUS.md and ROADMAP.md befo
 
 ## Export follow-up
 
-A forced MP4 fallback produced VP9 on this Chromium build. Test downloaded files with the intended Android player before assuming compatibility. Public push requires explicit approval of the source and history because the repository is public.
+A forced MP4 fallback produced VP9 on this Chromium build. Test downloaded files with the intended Android player before assuming compatibility. The owner explicitly approved publishing both originals, the app, tests, documents and Git history to this public repository. Deployment still awaits the rename.
