@@ -68,3 +68,11 @@ Open Audio, select a track name and tap **+ Audio**. Files are inserted consecut
 The top time field and ruler seek the episode. The existing slider scrubs the current panel. Use the leftmost transport control in Audio to return to zero. M and S toggle mute and solo. Trim in and out are source timestamps. Split uses the playhead. Duplicate places a copy immediately after the original. Crossfade shifts the next clip on the track to create the chosen overlap. To fit a panel, anchor narration to it and confirm the proposed duration. No audio import changes approved durations.
 
 Record in the foreground with the screen awake. Browser MediaRecorder chooses the available codecs. WebM with VP8 and Opus is preferred when audio is present. The final image ends the episode, so extend the final panel if a sound should finish later.
+
+## Inserting and moving panels
+
+- **Panels** shows the current order. Drag the six-dot handle onto a destination panel to take its position. Hold near the top or bottom of the grid to scroll. Release outside the grid to cancel. Swipe on the thumbnail to scroll normally.
+- Tap the handle, or select a panel and tap **Move / insert**. Choose the final one-based position and tap **Move panel**. To put panel 11 between panels 4 and 5, choose **5**. **Insert before** and **Insert after** open an image picker for a new panel.
+- For unassigned artwork use **Import → Assign artwork**. Check the thumbnail, choose **New panel position** and tap **Approve & insert**. This creates a panel even if other slots are empty. Use **Apply assignments** to fill existing empty slots instead.
+- Moves change the working panels array and order values. Preserve panel IDs and use them for audio anchors. Filenames, production titles and sourceManifest remain unchanged. Panel-relative clips follow their panel, including its original offset. Fixed-time clips keep their timestamps. A warning identifies fixed clips overlapping the changed visual interval. Review these in Audio before recording.
+- Undo covers up to 30 moves or explicit insertions in the current session. Undoing insertion keeps the artwork in Import. Unanchor any newly linked audio first. Project loading, manifest import, deletion and page reload clear history. Use Save or Episode ZIP for persistence. Reimporting the original manifest reapplies its scene order.

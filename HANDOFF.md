@@ -1,12 +1,16 @@
 # KomaFlow handoff
 
+## Panel placement
+
+For an already appended image, tap the panel 11 grip and move it to position 5. In Import select an unassigned image and approve it at position 5 to skip appending. See [the placement guide](EPISODE_FORMAT.md#inserting-and-moving-panels). The owner handles production episodes privately. Use generated test episodes here.
+
 [Audio release 7956972](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50353531150) deployed successfully. Hosted Pages, visual regression and multitrack tests passed in Chromium. The six-second synthetic WebM contained VP8 and Opus. The separate stress export measured a 0.959 peak across original audio channels, music gain ratio 0.280 under speech and 1.000 after recovery. Exact NEXUS 01–10 and physical Android audio acceptance remain pending.
 
 ## Audio release
 
 Read [schema 1.1 and phone controls](EPISODE_FORMAT.md) before generating packages. Existing 1.0 cue paths migrate on import. Choose either explicit audio clips or the legacy cue-driven arrangement. Do not generate a duplicate performance. Use Export → Episode ZIP to transfer edits.
 
-The owner verified 01–10 visual import on Android. Only the two-panel manifest is in Git. Request the private ten-panel ZIP for production acceptance if it has not arrived. Do not publish its artwork or recordings. The automated ten-panel timeline uses synthetic signals and alternating color panels. Run python tests/audio.py --sample to produce a local sample ZIP and WebM outside the checkout.
+The owner verified 01–10 visual import on Android. Only the two-panel manifest is in Git. The owner runs production acceptance on Android. Do not publish its artwork or recordings. The automated ten-panel timeline uses synthetic signals and alternating color panels. Run python tests/audio.py --sample to produce a local sample ZIP and WebM outside the checkout.
 
 ## Episode workflow
 

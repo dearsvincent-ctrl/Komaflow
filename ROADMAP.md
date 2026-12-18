@@ -1,8 +1,12 @@
 # Approved priorities
 
+## Panel placement
+
+Implemented precise and touch placement, unassigned artwork insertion, session undo and audio sync warnings. Next device checks include Android long drags, file insertion and real episode audio timing. The owner tests production packages privately.
+
 ## Multitrack milestone
 
-Implemented Audio editing, shared playback, synchronized recording, panel anchoring, optional fit and schema 1.1 ZIP round trips. The previous device import milestone passed according to the owner. Next run the exact NEXUS 01–10 package through audio acceptance when available. Check long multitrack sessions, physical touch scrolling, Android decoding, export duration, audible sync and recovery on the target phone.
+Implemented Audio editing, shared playback, synchronized recording, panel anchoring, optional fit and schema 1.1 ZIP round trips. The previous device import milestone passed according to the owner. The owner will handle NEXUS 01–10 audio acceptance. Check long multitrack sessions, physical touch scrolling, Android decoding, export duration, audible sync and recovery on the target phone.
 
 ## NEXUS import priority
 

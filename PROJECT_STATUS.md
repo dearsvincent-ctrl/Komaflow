@@ -1,5 +1,11 @@
 # KomaFlow status
 
+## Panel ordering
+
+Local Pages, editing and touch checks passed. One audio test missed the combined duration or frame-count assertion during concurrent browser work. Both isolated reruns passed without changing thresholds, with 6.0 seconds of audio and 123 and 121 resampled frames respectively. The initial cause remains unconfirmed. Added diagnostic output for future runs.
+
+The synthetic ten-panel regression uses distinct artwork, variable durations, custom fields, camera moves, narration, dialogue, effects, transitions and audio. Inserting at 5 extended the timeline from 55 to 58.5 seconds. Panel 5 became 6 and its narration moved from 10.04 to 13.54 seconds. The fixed clip stayed at 11 seconds and triggered a warning. The test compares all original panel fields except order and checks unchanged audio, assets, subtitles and source manifest. It also checks move 11 to 5, touch scrolling and cancellation, undo, reload and ZIP round trip. Physical Android placement is for owner testing.
+
 [Audio release 7956972](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50353531150) deployed successfully. Hosted Pages, visual regression and multitrack tests passed in Chromium. The six-second synthetic WebM contained VP8 and Opus. The separate stress export measured a 0.959 peak across original audio channels, music gain ratio 0.280 under speech and 1.000 after recovery. Exact NEXUS 01–10 and physical Android audio acceptance remain pending.
 
 ## Audio timeline and schema 1.1

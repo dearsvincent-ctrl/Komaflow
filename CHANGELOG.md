@@ -37,3 +37,9 @@
 - Added episode ZIP downloads, arrangement restoration, automatic migration of linked 1.0 cues and local audio caching. Existing JSON and IndexedDB workflows include audio.
 - Added tests/audio.py for synthetic ten-panel regression and decoded mix checks. Updated the original transport assertion for fractional scrub positions.
 - Recorded the owner's successful physical Android test for NEXUS 01–10 imports, panel order, timing, narration notes and bubbles. The new audio workflow still needs device acceptance.
+
+## Panel placement
+
+- Added touch and pointer drag handles with edge scrolling, exact moves, before/after image insertion, direct approval of unassigned artwork at a position and undo.
+- Recalculate panel numbering, time and audio ruler positions while retaining panel IDs. Warn when fixed-time audio overlaps changed visuals.
+- Added the ten-panel regression in tests/panels.py. Kept the 1.0 and 1.1 package formats unchanged.

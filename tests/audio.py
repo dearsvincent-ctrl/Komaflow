@@ -46,6 +46,7 @@ def probe(path):
         return subprocess.check_output(['ffmpeg','-v','error','-i',str(path),*args,'-'])
     pcm=np.frombuffer(extract('-vn','-ac','1','-ar','24000','-f','f32le'),dtype='<f4')
     frames=np.frombuffer(extract('-an','-vf','fps=20,scale=1:1','-pix_fmt','rgb24','-f','rawvideo'),dtype=np.uint8).reshape(-1,3)
+    print("Audio seconds and resampled frame count",len(pcm)/24000,len(frames))
     assert 5.8<len(pcm)/24000<6.4 and 115<len(frames)<130
     def power(at,freq,duration=.18):
         data=pcm[int(24000*at):int(24000*(at+duration))]
