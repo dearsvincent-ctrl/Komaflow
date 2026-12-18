@@ -1,0 +1,8 @@
+# KomaFlow development instructions
+
+- Use Git and the dedicated KomaFlow repository only. Never use or modify Kinetic-stickman. Confirm the GitHub repository name and URL with the owner before deployment.
+- Preserve the original application in Git before editing it. Inspect the complete source and reproduce failures before changing behavior.
+- Prioritize stability on Android Chrome. Preserve the mobile interface and working features. Obtain approval before removing features. Avoid redesigns, paid APIs and unnecessary dependencies.
+- ChatGPT supplies artwork and scene manifests externally. In-app AI generation is outside the current scope. Protect existing artwork during imports and saves.
+- Record tests actually run, browser and device details, failures and untested cases. Separate application defects from environmental restrictions and hypotheses.
+- Read the five root coordination files at session start. After every significant session update AGENTS.md, PROJECT_STATUS.md, ROADMAP.md, CHANGELOG.md and HANDOFF.md and commit them alongside the code. Keep permanent rules here and current facts in the status and handoff. The planning conversation should consult the latest committed files.

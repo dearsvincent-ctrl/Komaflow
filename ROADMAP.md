@@ -1,0 +1,14 @@
+# Approved priorities
+
+## Phase 1 — Stability audit
+
+1. Preserve an unchanged source revision. Inventory all files, dependencies, storage keys, import schema and existing controls.
+2. Compare Android Chrome on HTTPS, local HTML where supported and embedded previews. Record device, browser, context, tap, chooser, cancel and change events. Try Files and Photos, reselection, batch selection, replacement and invalid images.
+3. Import equivalent JSON by file and paste before and after uploading distinct artwork. Reverse file order, reorder panels, include missing and duplicate names and try malformed JSON. Compare actual artwork per slot. Check that ambiguous or failed imports leave existing work recoverable.
+4. Save and reopen after reload and browser restart. Restore a backup in an isolated profile and compare artwork, timing and scene settings. Check quota errors and corrupt backups without risking the original.
+5. Play, pause, seek and replay across panel boundaries. Compare camera position, speech bubbles and effects at fixed timestamps against exported video. Check supported codecs at runtime, file readability, duration, frame count, cancellation and Android download behavior.
+6. Reproduce and repair failures. Add actionable error messages and diagnostics without logging project content. Repeat regression tests and document outstanding restrictions.
+
+## Phase 2 — Direct Android access
+
+Confirm the dedicated repository name and URL before deployment. Check Pages eligibility and publication scope. Configure a static build for the project subpath and verify direct HTTPS navigation, reload and asset loading. Prepare a scoped web app manifest, appropriate icons and standalone launch. Test home-screen launch and update behavior on Android Chrome. Ensure updates preserve projects.
