@@ -1,6 +1,36 @@
 # KomaFlow status
 
-Application version and feature inventory are unknown. No original source is available in this checkout. No application bugs have been confirmed. No release or deployment has occurred.
+## Stability pass 1, pre-deployment
+
+No application release version was supplied. The existing manifest schema is 1.0. The app runs from docs/index.html without a build or external services. Both sources are standalone HTML. The earlier text version used localStorage and replaced artwork with placeholders during manifest import. The supplied fixed HTML added IndexedDB, pasted JSON and filename matching and was the baseline for repairs. No AI service was present.
+
+## Application tests
+
+Run from the repo root with Python, Playwright, Pillow, /usr/bin/chromium, ffmpeg and ffprobe installed. These are test tools only. Use python tests/audit.py --original for the baseline observations and python tests/audit.py for regression assertions. Tests use temporary profiles and a loopback HTTP server.
+
+Linux Chromium 156 with a 360 × 740 touch viewport reproduced these defects in the supplied fixed HTML.
+
+| Case | Original | Repaired |
+| --- | --- | --- |
+| Reordered manifest using image as filename | Wrong mapping | Correct artwork and unmatched panel retained |
+| Corrupt image replacement | Valid artwork overwritten | Previous image intact |
+| Legacy localStorage alongside newer IndexedDB save | One stale panel | Three current panels |
+| 9:16 project | 26 px editing area | 300 px editing area |
+
+Additional passing checks in the repaired app
+
+- Single PNG, batch PNG, valid replacement, JSON file with BOM and fenced pasted JSON. Both import orders, directory paths, numeric aliases, ambiguous aliases and exact filenames exercised. Add Images fills missing slots or appends. Use Replace Image to overwrite an occupied slot. Unmatched art stays on the timeline and will be included in exports.
+- Invalid JSON, malformed bubble and corrupt embedded image did not replace the current artwork. Downloaded JSON restored the same project after clearing the editor. Saved artwork survived a full Chromium restart. Sandboxed startup and storage error messaging passed.
+- SRT block import, scrub, pause, resume, panel transitions and replay passed. Instrumented canvas calls confirmed zoom, pan with shake, shout text, speed lines, flash and vignette. No visual approval of bubble layout or frame-perfect motion comparison.
+- Export refused missing images. A two-panel 1.2 s test downloaded VP8 WebM at 1280 × 720. ffprobe counted 37 frames in the final run. FFmpeg decoded the expected color sequence. Real-time frame counts varied between runs.
+- Web manifest and both PNG icon sizes loaded. Android installation and offline launch remain untested. No offline cache is configured.
+
+## Open risks
+
+Playwright intercepts file choosers. Physical Android Files, Photos, cancellation, downloads and installation remain unverified. Direct HTTPS and embedded hosts can differ in origin, storage, file selection and download permissions. For local files the managed browser policy prevented a test. Open the deployed HTTPS URL directly in Chrome for device checks.
+
+No in-app MP4 test yet. The app prefers WebM then attempts MP4 or the browser default. Encoder availability, memory, foreground scheduling and download permissions vary. Recording is silent and real time. Subtitles and narration are metadata. Test large backups, quota failures, long videos, background interruptions, VTT, long bubble text and other browsers. Save is manual. Download JSON before clearing site data or changing origins.
+
 
 ## Browser controls
 
@@ -16,7 +46,3 @@ Linux Chromium 156.0.8078.79, headless, 390 × 844 touch emulation for file sele
 | Local HTML | Managed browser blocked navigation with ERR_BLOCKED_BY_ADMINISTRATOR | Untested |
 
 In a separate desktop context on loopback, MediaRecorder recorded a synthetic 320 × 180 canvas. ffprobe counted 24 readable frames each for WebM/VP8 and MP4/H.264. Audio, sustained recording, device codecs, downloads and application rendering remain untested.
-
-A sandbox storage exception could interrupt startup if uncaught. Check event registration and error handling once source arrives. No evidence yet connects the control results to a KomaFlow failure.
-
-All application checks in ROADMAP.md remain pending, including pasted JSON, project recovery, rendering and export. No physical Android or hosted HTTPS run yet.

@@ -1,5 +1,9 @@
 # Approved priorities
 
+## Progress after stability pass 1
+
+Source preservation, inspection and the first Chromium repair cycle are complete. The checklist below remains the acceptance plan. Next priorities are the owner-approved rename, Pages HTTPS verification, physical Android tests, storage quota testing and long exports. See PROJECT_STATUS.md for completed cases.
+
 ## Phase 1 — Stability audit
 
 1. Preserve an unchanged source revision. Inventory all files, dependencies, storage keys, import schema and existing controls.

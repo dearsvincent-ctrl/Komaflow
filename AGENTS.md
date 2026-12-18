@@ -6,3 +6,5 @@
 - ChatGPT supplies artwork and scene manifests externally. In-app AI generation is outside the current scope. Protect existing artwork during imports and saves.
 - Record tests actually run, browser and device details, failures and untested cases. Separate application defects from environmental restrictions and hypotheses.
 - Read the five root coordination files at session start. After every significant session update AGENTS.md, PROJECT_STATUS.md, ROADMAP.md, CHANGELOG.md and HANDOFF.md and commit them alongside the code. Keep permanent rules here and current facts in the status and handoff. The planning conversation should consult the latest committed files.
+- Keep both source snapshots in originals/ unchanged. The working app is docs/index.html. Publish only docs/ from main after confirming the exact KomaFlow capitalization. Check the repository ID (1501797623) across the rename.
+- Run python tests/audit.py from the repository root. Record physical Android checks separately from automated Linux Chromium runs.

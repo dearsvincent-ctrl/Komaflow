@@ -5,3 +5,10 @@
 - Established the five coordination documents and an isolated browser probe.
 - Recorded Chromium file selection, storage and recording controls.
 - No application source, feature changes or deployments are included.
+
+## Stability pass 1 — Pre-deployment
+
+- Archived both originals in 7c208a2. Compared both standalone versions and used the supplied fixed HTML for the working copy.
+- Repaired image decoding, filename matching, rejection of corrupt replacements, JSON validation and backup isolation. Added diagnostics for file events, storage and recording.
+- Prioritized IndexedDB over legacy saves, constrained portrait preview height, fixed resume and replay, and released recorder tracks and download URLs.
+- Prepared the static Pages directory, standalone manifest and icons. Added Chromium regression tests with video decoding.

@@ -1,11 +1,13 @@
-# Latest handoff
+# KomaFlow handoff
 
-Local Git setup and browser controls are complete. Read PROJECT_STATUS.md for evidence and ROADMAP.md for pending checks.
+The first repair pass is complete. Both attachments are preserved in commit 7c208a2. The working copy is based on komaflow-fixed.html because it already supported pasted manifests, IndexedDB, portrait scenes and combined effects. See PROJECT_STATUS.md for test evidence and limitations.
 
-The proposed remote is https://github.com/dearsvincent-ctrl/KomaFlow. GitHub denied creation through the integration with HTTP 403. The URL remains unverified. No push or deployment occurred.
+## Deployment gate
 
-1. Obtain the original HTML or project archive and access to the dedicated GitHub repository. Check remote history before pushing. Preserve any existing work.
-2. Record the unchanged application revision and begin Phase 1. Check whether storage initialization can prevent picker controls from registering.
-3. Confirm repository identity with the owner before deployment. Visibility and Pages eligibility remain unresolved. Keep project backups and private production assets out of published files.
+GitHub confirmed https://github.com/dearsvincent-ctrl/Komaflow (public, ID 1501797623). The owner requested a rename to KomaFlow before deployment. GitHub denied rename permission to the integration with HTTP 403. The owner needs to change the name under Settings → General. Check the canonical name and ID again before publishing.
 
-The planning conversation can use these documents once shared or pushed. No automatic cross-chat synchronization has been established.
+After rename, update origin, enable Pages from main /docs, and verify the HTTPS project URL, both icons, manifest scope and a reload. Check picker behavior on a physical Android phone and record the Android version, Chrome build, selected provider and error messages. Use Export → Download JSON to move projects between origins. Browser storage does not follow the project from a local HTML file to HTTPS.
+
+## For the planner
+
+Use the latest main branch documents. Read PROJECT_STATUS.md and ROADMAP.md before planning features. The first release has no confirmed Android results. Keep testing and repair ahead of new scope. Confirm whether any externally generated manifests use additional filename fields before changing the schema.
