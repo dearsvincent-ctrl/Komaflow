@@ -2,6 +2,8 @@
 
 ## Panel placement
 
+Release a24e353 is live. All four hosted checks passed. Physical Android verification of these new controls is pending.
+
 For an already appended image, tap the panel 11 grip and move it to position 5. In Import select an unassigned image and approve it at position 5 to skip appending. See [the placement guide](EPISODE_FORMAT.md#inserting-and-moving-panels). The owner handles production episodes privately. Use generated test episodes here.
 
 [Audio release 7956972](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50353531150) deployed successfully. Hosted Pages, visual regression and multitrack tests passed in Chromium. The six-second synthetic WebM contained VP8 and Opus. The separate stress export measured a 0.959 peak across original audio channels, music gain ratio 0.280 under speech and 1.000 after recovery. Exact NEXUS 01–10 and physical Android audio acceptance remain pending.

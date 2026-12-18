@@ -2,6 +2,8 @@
 
 ## Panel ordering
 
+[Release a24e353](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50411491809) passed the live Pages, panel, visual and multitrack suites in Chromium touch emulation. The live VP8 and Opus check returned 6.0 s and 121 resampled frames.
+
 Local Pages, editing and touch checks passed. One audio test missed the combined duration or frame-count assertion during concurrent browser work. Both isolated reruns passed without changing thresholds, with 6.0 seconds of audio and 123 and 121 resampled frames respectively. The initial cause remains unconfirmed. Added diagnostic output for future runs.
 
 The synthetic ten-panel regression uses distinct artwork, variable durations, custom fields, camera moves, narration, dialogue, effects, transitions and audio. Inserting at 5 extended the timeline from 55 to 58.5 seconds. Panel 5 became 6 and its narration moved from 10.04 to 13.54 seconds. The fixed clip stayed at 11 seconds and triggered a warning. The test compares all original panel fields except order and checks unchanged audio, assets, subtitles and source manifest. It also checks move 11 to 5, touch scrolling and cancellation, undo, reload and ZIP round trip. Physical Android placement is for owner testing.
