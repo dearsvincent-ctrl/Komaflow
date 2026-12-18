@@ -1,5 +1,9 @@
 # KomaFlow status
 
+## Pages readiness
+
+The owner approved publishing the existing Komaflow repository. The app at d5a5ccc passed python tests/pages.py --local under /Komaflow/ in a fresh Chromium profile. This checked the exact HTML, manifest scope, launch path, both icon sizes and a blank panel across save and reload. GitHub denied site activation to the integration (HTTP 403). The initial live check returned HTTP 404. See HANDOFF.md for activation and verification.
+
 ## Stability pass 1, pre-deployment
 
 No application release version was supplied. The existing manifest schema is 1.0. The app runs from docs/index.html without a build or external services. Both sources are standalone HTML. The earlier text version used localStorage and replaced artwork with placeholders during manifest import. The supplied fixed HTML added IndexedDB, pasted JSON and filename matching and was the baseline for repairs. No AI service was present.
