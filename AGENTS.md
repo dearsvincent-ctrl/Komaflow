@@ -8,3 +8,4 @@
 - Read the five root coordination files at session start. After every significant session update AGENTS.md, PROJECT_STATUS.md, ROADMAP.md, CHANGELOG.md and HANDOFF.md and commit them alongside the code. Keep permanent rules here and current facts in the status and handoff. The planning conversation should consult the latest committed files.
 - Keep both source snapshots in originals/ unchanged. The working app is docs/index.html. Publish only docs/ from main after confirming the exact KomaFlow capitalization. Check the repository ID (1501797623) across the rename.
 - Run python tests/audit.py from the repository root. Record physical Android checks separately from automated Linux Chromium runs.
+- Record the video container and actual codec separately. State when a browser capability was masked to test a fallback.

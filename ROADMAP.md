@@ -16,3 +16,5 @@ Source preservation, inspection and the first Chromium repair cycle are complete
 ## Phase 2 — Direct Android access
 
 Confirm the dedicated repository name and URL before deployment. Check Pages eligibility and publication scope. Configure a static build for the project subpath and verify direct HTTPS navigation, reload and asset loading. Prepare a scoped web app manifest, appropriate icons and standalone launch. Test home-screen launch and update behavior on Android Chrome. Ensure updates preserve projects.
+
+The Chromium fallback test is complete. Verify actual Android output codecs and playback in the target player during the device pass.

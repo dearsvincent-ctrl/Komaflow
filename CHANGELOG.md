@@ -12,3 +12,4 @@
 - Repaired image decoding, filename matching, rejection of corrupt replacements, JSON validation and backup isolation. Added diagnostics for file events, storage and recording.
 - Prioritized IndexedDB over legacy saves, constrained portrait preview height, fixed resume and replay, and released recorder tracks and download URLs.
 - Prepared the static Pages directory, standalone manifest and icons. Added Chromium regression tests with video decoding.
+- Exercised the MP4 fallback and missing MediaRecorder path with tests/mp4.py. Chromium selected VP9 for MP4.

@@ -11,3 +11,7 @@ After rename, update origin, enable Pages from main /docs, and verify the HTTPS 
 ## For the planner
 
 Use the latest main branch documents. Read PROJECT_STATUS.md and ROADMAP.md before planning features. The first release has no confirmed Android results. Keep testing and repair ahead of new scope. Confirm whether any externally generated manifests use additional filename fields before changing the schema.
+
+## Export follow-up
+
+A forced MP4 fallback produced VP9 on this Chromium build. Test downloaded files with the intended Android player before assuming compatibility. Public push requires explicit approval of the source and history because the repository is public.

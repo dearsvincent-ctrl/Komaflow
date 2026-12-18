@@ -29,7 +29,7 @@ Additional passing checks in the repaired app
 
 Playwright intercepts file choosers. Physical Android Files, Photos, cancellation, downloads and installation remain unverified. Direct HTTPS and embedded hosts can differ in origin, storage, file selection and download permissions. For local files the managed browser policy prevented a test. Open the deployed HTTPS URL directly in Chrome for device checks.
 
-No in-app MP4 test yet. The app prefers WebM then attempts MP4 or the browser default. Encoder availability, memory, foreground scheduling and download permissions vary. Recording is silent and real time. Subtitles and narration are metadata. Test large backups, quota failures, long videos, background interruptions, VTT, long bubble text and other browsers. Save is manual. Download JSON before clearing site data or changing origins.
+With WebM capability masked in tests/mp4.py, Chromium downloaded an actual 1280 × 720 MP4 containing 24 VP9 frames. MP4 does not guarantee H.264 compatibility. Removing MediaRecorder in the test produced the expected unsupported message. The app prefers WebM then attempts MP4 or the browser default. Encoder availability, memory, foreground scheduling and download permissions vary. Recording is silent and real time. Subtitles and narration are metadata. Test large backups, quota failures, long videos, background interruptions, VTT, long bubble text and other browsers. Save is manual. Download JSON before clearing site data or changing origins.
 
 
 ## Browser controls
