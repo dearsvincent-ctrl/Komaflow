@@ -1,5 +1,9 @@
 # KomaFlow handoff
 
+## Continuing an episode
+
+Use Import → Append to Current Project for continuation ZIPs and ZIP backups. Open / Replace Project still replaces the timeline. Generate continuation packages with their own zero-based timeline. See [append rules](EPISODE_FORMAT.md#appending-episode-zips). Verify the join before pressing Save. The current project controls the master and ducking settings. The production ZIP stays with the owner.
+
 ## Panel placement
 
 Release a24e353 is live. All four hosted checks passed. Physical Android verification of these new controls is pending.

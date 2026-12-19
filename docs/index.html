@@ -304,7 +304,11 @@
         <div class="card">
           <h3>Episode ZIP</h3>
           <p>Include episode.json and its artwork folders. Audio and extra files stay in the project. Up to 64 MiB unpacked.</p>
-          <label class="btn btn-primary">Import episode ZIP
+          <label class="btn btn-primary">Append to Current Project
+            <input id="appendZipInput" type="file" accept=".zip,application/zip,application/x-zip-compressed,*/*" />
+          </label>
+          <p>Append adds panels and separate audio tracks after your last panel. Open replaces the timeline.</p>
+          <label class="btn">Open / Replace Project
             <input id="zipInput" type="file" accept=".zip,application/zip,application/x-zip-compressed,*/*" />
           </label>
           <details class="hidden" id="extras"><summary></summary><div></div></details>
@@ -1012,7 +1016,7 @@
         toast('Replaced panel image');
       });
 
-      async function importManifest(data,restore=false,pack=null) {
+      async function importManifest(data,restore=false,pack=null,append=false) {
         if (!Array.isArray(data?.panels) || (!data.panels.length && !restore))
           throw Error('Expected a non-empty panels array.');
         if (data.panels.some(p=>!p || typeof p !== 'object' || Array.isArray(p)))
@@ -1042,7 +1046,7 @@
         }
         if (!restore) {
           const old = [...project.panels.filter(p=>p.image),...(project.unassigned||[])];
-          const candidates = pack ? [pack.images,old] : [old];
+          const candidates = append ? [pack.images] : pack ? [pack.images,old] : [old];
           for (const sources of candidates) {
             const {matches,used} = matchSlots(panels.filter(p=>!p.image),sources);
             for (const [slot,source] of matches) attach(slot,source);
@@ -1054,8 +1058,8 @@
           }
         }
         const missing = panels.filter(p=>!p.image).length;
-        if (pack && project.panels.length && !confirm('Open this ZIP as a new episode? Current artwork will be kept, but unsaved scene edits and other package files will be replaced.')) return;
-        const next = restore ? {...data,panels} : {...(pack ? {} : project),...data,panels,
+        if (!append && pack && project.panels.length && !confirm('Open this ZIP as a new episode? Current artwork will be kept, but unsaved scene edits and other package files will be replaced.')) return;
+        let next = restore ? {...data,panels} : {...(pack ? {} : project),...data,panels,
           width:data.width,height:data.height,
           sourceManifest:data,unassigned,packageFiles};
         if (!restore && !pack && !data.audio && !project.audio?.clips.length) delete next.audio;
@@ -1067,6 +1071,37 @@
               c.panelId=null;
             }
           }
+        }
+        if (append) {
+          const first=project.panels.length, offset=studio.length();
+          const empty=!first && !project.unassigned?.length && !project.packageFiles?.length && !project.audio &&
+            !project.sourceManifest && !project.subtitles?.length;
+          if (!empty) next=await appendEpisode(project,next,studio,pathKey);
+          if (!panels.length) throw Error('There are no panels to append.');
+          if (new Set(next.panels.map(p=>String(p.id))).size!==next.panels.length)
+            throw Error('The ZIP contains duplicate panel IDs. Give each panel a unique ID.');
+          studio.validate(next);
+          const previous=project, index=currentIndex;
+          try {
+            project=next;
+            currentIndex=first;
+            await studio.reset(!empty);
+            refresh();
+          } catch (error) {
+            project=previous;
+            currentIndex=index;
+            await studio.reset();
+            refresh();
+            throw error;
+          }
+          showAssignments();
+          const solo=previous.audio?.tracks.some(t=>t.solo);
+          const message='Added '+panels.length+' panels from '+Number(offset.toFixed(3))+'s. '+
+            (missing ? missing+' awaiting artwork. ' : '')+
+            (solo ? 'Existing solo settings remain on. ' : '')+'Save to keep changes.';
+          log('append',{first,offset,count:panels.length,missing});
+          report(message);
+          return;
         }
         studio.validate(next);
         project = next;
@@ -1082,7 +1117,7 @@
       function parse(text) {
         return JSON.parse(text.trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));
       }
-      picker('zipInput','ZIP import failed',async ([file])=>{
+      async function importZip(file,append) {
         report('Checking episode ZIP…');
         if (typeof readEpisodeZip !== 'function') throw Error('Reload KomaFlow to load ZIP support.');
         const {text,files} = await readEpisodeZip(file);
@@ -1096,10 +1131,12 @@
           }
         }
         if (data.komaflowBackup===1) {
-          if (project.panels.length && !confirm('Restore this episode backup and replace the current project?')) return;
-          await importManifest(unpackBackup(data,images,extras),true);
-        } else await importManifest(data,false,{images,extras});
-      });
+          if (!append && project.panels.length && !confirm('Restore this episode backup and replace the current project?')) return;
+          await importManifest(unpackBackup(data,images,extras),true,null,append);
+        } else await importManifest(data,false,{images,extras},append);
+      }
+      picker('zipInput','ZIP import failed',([file])=>importZip(file,false));
+      picker('appendZipInput','Append failed',([file])=>importZip(file,true));
       picker('manifestInput','Import failed',async ([file])=>importManifest(parse(await readFile(file,'text'))));
       picker('importBackupInput','Backup restore failed',async ([file])=>{
         const data = parse(await readFile(file,'text'));

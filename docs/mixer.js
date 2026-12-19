@@ -97,11 +97,11 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
       check(c.durationSec>0 && c.fadeIn+c.fadeOut<=c.durationSec+1e-6);
     }
   }
-  async function reset() {
-    peaks.clear(); cache.clear(); cacheSize=0;
-    selectedTrack=selectedClip=null;
-    const p=project();
-    const warnings=new Set();
+  async function importCues(p,load=async path=>{
+    const file=p.packageFiles.find(f=>key(f.path)===key(path));
+    if (!file) throw Error('Missing audio: '+path);
+    return decode(file.data);
+  },warnings=new Set()) {
     if (!p.audio) {
       for (const panel of p.panels) {
         for (const [kind,cues] of [['narration',panel.narration],['dialogue',panel.audioCues]]) {
@@ -110,25 +110,39 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
             const file=cue?.file || cue?.audioFile;
             if (typeof file!=='string' || !file) continue;
             const role=Object.hasOwn(types,cue.type) ? cue.type : kind;
-            const t=mix().tracks.find(t=>t.kind===role);
+            p.audio ??= defaults();
+            p.schemaVersion='1.1';
+            const t=p.audio.tracks.find(t=>t.kind===role);
             let duration=Number(cue.durationSec);
             try {
-              const b=await buffer(file);
+              const b=await load(file);
               duration=duration>0 ? Math.min(duration,b.duration) : b.duration;
             } catch(e) { warnings.add(e.message); }
             const at=Math.max(0,Number(cue.startSec)||0);
             const c=newClip(t.id,file,at,duration>0 ? duration : Math.max(.01,panel.durationSec-at),panel.id);
-            c.id='cue-'+mix().clips.length;
-            mix().clips.push(c);
+            c.id='cue-'+p.audio.clips.length;
+            p.audio.clips.push(c);
           }
         }
       }
     }
+  }
+  async function reset(append=false) {
+    // Appends reserve a new asset folder, so the existing waveforms stay valid.
+    if (!append) {
+      peaks.clear(); cache.clear(); cacheSize=0;
+      selectedTrack=selectedClip=null;
+    }
+    const p=project();
+    const warnings=new Set();
+    await importCues(p,buffer,warnings);
     for (const file of new Set(p.audio?.clips.map(c=>c.file))) {
       if (!peaks.has(file)) try { await buffer(file); } catch(e) { warnings.add(e.message); }
     }
-    selectedClip=p.audio?.clips[0]?.id;
-    selectedTrack=p.audio?.clips[0]?.trackId;
+    if (!append || !selectedTrack) {
+      selectedClip=p.audio?.clips[0]?.id;
+      selectedTrack=p.audio?.clips[0]?.trackId;
+    }
     $('audioNotice').textContent=[...warnings].join(' ');
     if (warnings.size) console.warn('[KomaFlow] unavailable audio files',warnings.size);
   }
@@ -593,5 +607,5 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
       c.startSec=start(c);c.panelId=null;
     }
   }
-  return {prepare,validate,reset,render,tick,detach,panelStart,length};
+  return {prepare,validate,importCues,reset,render,tick,detach,panelStart,length};
 }

@@ -1,5 +1,9 @@
 # Approved priorities
 
+## Episode continuations
+
+ZIP append supports separate incoming tracks, time offsets, remapped anchors and asset isolation. Next device checks include production-sized continuations, memory and save quotas on Android, and listening across the join.
+
 ## Panel placement
 
 Implemented precise and touch placement, unassigned artwork insertion, session undo and audio sync warnings. Next device checks include Android long drags, file insertion and real episode audio timing. The owner tests production packages privately.

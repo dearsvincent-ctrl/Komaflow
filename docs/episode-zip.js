@@ -189,3 +189,106 @@ function unpackBackup(data,images,extras) {
   const {komaflowBackup,...meta}=data;
   return {...meta,panels:data.panels.map(restore),unassigned:data.unassigned.map(restore),packageFiles:extras};
 }
+
+// Build the entire append separately. Only incoming panels and audio may be
+// rewritten. Existing panels may still be referenced by the order undo stack.
+async function appendEpisode(current,incoming,studio,pathKey) {
+  if (!incoming.panels.length) throw Error('There are no panels to append.');
+  const offset=studio.length();
+  const existing=new Set(current.panels.map(p=>String(p.id)));
+  if (existing.size!==current.panels.length)
+    throw Error('The current episode has duplicate panel IDs. Resolve them before appending.');
+  function reserve(used,id) {
+    let result=id, suffix=2;
+    while (used.has(String(result))) result=id+'-'+suffix++;
+    used.add(String(result));
+    return result;
+  }
+
+  // An explicit anchor must identify one incoming panel before any IDs change.
+  if (incoming.audio) incoming={...incoming,audio:structuredClone(incoming.audio)};
+  studio.validate(incoming);
+  const panelIDs=new Map();
+  const files=current.packageFiles || [];
+  const occupied=new Set();
+  const mark=path=>{ if (path) occupied.add(pathKey(path).split('/')[0]); };
+  for (const f of files) mark(f.path);
+  for (const c of current.audio?.clips || []) mark(c.file);
+  function forEachCue(panel,visit) {
+    for (const cues of [panel.narration,panel.audioCues]) {
+      if (!Array.isArray(cues)) continue;
+      for (const cue of cues) {
+        for (const field of ['file','audioFile']) {
+          if (typeof cue?.[field]==='string' && cue[field]) visit(cue,field);
+        }
+      }
+    }
+  }
+  for (const panel of [...current.panels,...(current.unassigned||[])]) {
+    mark(panel.assetPath);
+    forEachCue(panel,(cue,field)=>mark(cue[field]));
+  }
+  let serial=1;
+  while (occupied.has('append-'+serial)) serial++;
+  const folder='append-'+serial+'/';
+  const prefix=path=>folder+path.replaceAll('\\','/').replace(/^(\.\/)+/,'');
+  const extras=(incoming.packageFiles||[]).map(f=>({...f,path:prefix(f.path)}));
+  const panels=incoming.panels.map((p,i)=>{
+    if (!['string','number'].includes(typeof p.id)) throw Error('Invalid incoming panel ID.');
+    const id=reserve(existing,p.id);
+    panelIDs.set(p.id,id);
+    return {...p,id,order:current.panels.length+i+1};
+  });
+  const unassigned=incoming.unassigned || [];
+  for (const p of [...panels,...unassigned]) {
+    if (p.assetPath) p.assetPath=prefix(p.assetPath);
+    // Normalized panels still share cue arrays with their original source manifest.
+    for (const field of ['narration','audioCues']) {
+      if (Array.isArray(p[field])) p[field]=structuredClone(p[field]);
+    }
+    forEachCue(p,(cue,field)=>{ cue[field]=prefix(cue[field]); });
+  }
+
+  const next={...current,panels:[...current.panels,...panels],
+    packageFiles:[...files,...extras],unassigned:[...(current.unassigned||[]),...unassigned],
+    appendedEpisodes:[...(current.appendedEpisodes||[]),{
+      folder, startSec:offset, panelIds:panels.map(p=>p.id),
+      sourceManifest:incoming.sourceManifest ?? null,
+      title:incoming.title,episodeId:incoming.episodeId,subtitles:incoming.subtitles
+    }]};
+
+  // Legacy cues use the newly allocated IDs. Explicit layouts still refer to
+  // source IDs, so remap those before combining the two sets of tracks.
+  const source={panels,packageFiles:extras};
+  if (incoming.audio) {
+    source.audio=incoming.audio;
+    for (const clip of source.audio.clips) {
+      clip.file=prefix(clip.file);
+      if (clip.panelId!=null) clip.panelId=panelIDs.get(clip.panelId);
+      else clip.startSec+=offset;
+    }
+  } else await studio.importCues(source);
+  if (source.audio) {
+    const original=current.audio;
+    const tracks=original?.tracks || [], clips=original?.clips || [];
+    const ids=new Set([...tracks,...clips].map(item=>item.id));
+    const names=new Set(tracks.map(t=>t.name));
+    const remap=new Map();
+    const localSolo=source.audio.tracks.some(t=>t.solo);
+    const added=source.audio.tracks.map(t=>{
+      const id=reserve(ids,t.id);
+      remap.set(t.id,id);
+      const result={...t,id,name:reserve(names,t.name)};
+      // An incoming solo switch must never silence the original episode.
+      if (original && localSolo) {
+        result.mute=!!t.mute || !t.solo;
+        result.solo=false;
+      }
+      return result;
+    });
+    const addedClips=source.audio.clips.map(c=>({...c,id:reserve(ids,c.id),trackId:remap.get(c.trackId)}));
+    next.audio={...(original || source.audio),tracks:[...tracks,...added],clips:[...clips,...addedClips]};
+    next.schemaVersion='1.1';
+  }
+  return next;
+}

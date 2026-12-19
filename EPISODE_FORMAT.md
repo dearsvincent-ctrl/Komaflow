@@ -1,6 +1,6 @@
 # KomaFlow episode delivery
 
-Send a single ZIP to the creator. In KomaFlow open **Import → Import episode ZIP**. The creator can use **Save** or **Export → Episode ZIP** or **Download JSON** after checking the project. Keep production assets out of the public GitHub repository.
+Send a single ZIP to the creator. In KomaFlow choose **Import → Open / Replace Project** for a standalone episode or **Append to Current Project** for a continuation. The creator can use **Save** or **Export → Episode ZIP** or **Download JSON** after checking the project. Keep production assets out of the public GitHub repository.
 
 ## Package layout
 
@@ -27,7 +27,7 @@ Use standard ZIP Store or Deflate, up to 512 entries including folders, 64 MiB c
 
 Import artwork and JSON in either order. Exact relative paths take precedence over basename and relaxed filename matching. Ambiguous artwork stays in **Import → Assign artwork**. Only empty slots are offered. **Match by order** previews remaining images in upload order (natural filename order within each batch) against remaining slots in scene order. Check the thumbnails, adjust individual selectors if needed, and tap **Apply assignments**. Unassigned images are included in saves and backups and excluded from playback. Once all slots are filled, **Add unassigned images as panels** appends extras intentionally.
 
-For an older four-panel NEXUS project, download a backup first. Reimport the original episode.json to rebuild the two scene slots, then assign 698 and 699. Reimporting resets scene edits to the incoming manifest. ZIP imports ask before replacing an open timeline and retain unused current artwork separately.
+For an older four-panel NEXUS project, download a backup first. Reimport the original episode.json to rebuild the two scene slots, then assign 698 and 699. Reimporting resets scene edits to the incoming manifest. Opening a standalone episode asks before replacing an open timeline and retains unused artwork separately. Restoring a backup replaces the project.
 
 ## Audio arrangement in schema 1.1
 
@@ -59,7 +59,7 @@ Keep the 1.0 panel format. Set the top-level schemaVersion to `"1.1"` and add th
 - offsetSec is the first source second to play. durationSec is the audible length and must be positive. The sum must fit in the file. offsetSec, fadeIn and fadeOut default to zero. The two fades cannot total more than the clip duration. Crossfades use overlapping clip times and complementary linear fades.
 - Master, track and clip volumes use linear gains from 0 to 2, default 1. The editor displays percentages. Mute takes precedence over solo. With any solo enabled only soloed, unmuted tracks play. Ducking reduces music to 28% around audible narration or dialogue clips with an 80 ms attack and 300 ms recovery. The master applies soft limiting. Only the visual episode interval is exported.
 - With no audio arrangement, version 1.0 narration[].audioFile and audioCues[].file automatically create panel-anchored clips. Null paths remain text only. The file length is used unless a shorter durationSec is specified. A supplied arrangement takes precedence over cue links to avoid double playback. Missing files can be replaced or their tracks muted. An audible, unresolved file stops playback and export with a message.
-- Studio-generated ZIP backups use the reserved komaflowBackup flag, binary artwork entries, package files, structured cues and the current arrangement. Restore through Import → Import episode ZIP. Leave that flag out of externally authored packages. Backups over the ZIP limits require JSON. Save before replacing a project.
+- Studio-generated ZIP backups use the reserved komaflowBackup flag, binary artwork entries, package files, structured cues and the current arrangement. Restore through Import → Open / Replace Project. Leave that flag out of externally authored packages. Backups over the ZIP limits require JSON. Save before replacing a project.
 
 ## On the phone
 
@@ -76,3 +76,18 @@ Record in the foreground with the screen awake. Browser MediaRecorder chooses th
 - For unassigned artwork use **Import → Assign artwork**. Check the thumbnail, choose **New panel position** and tap **Approve & insert**. This creates a panel even if other slots are empty. Use **Apply assignments** to fill existing empty slots instead.
 - Moves change the working panels array and order values. Preserve panel IDs and use them for audio anchors. Filenames, production titles and sourceManifest remain unchanged. Panel-relative clips follow their panel, including its original offset. Fixed-time clips keep their timestamps. A warning identifies fixed clips overlapping the changed visual interval. Review these in Audio before recording.
 - Undo covers up to 30 moves or explicit insertions in the current session. Undoing insertion keeps the artwork in Import. Unanchor any newly linked audio first. Project loading, manifest import, deletion and page reload clear history. Use Save or Episode ZIP for persistence. Reimporting the original manifest reapplies its scene order.
+
+
+## Appending episode ZIPs
+
+1. Open the project you want to extend. Use **Export → Episode ZIP** if you want a separate copy of the original.
+2. Choose **Import → Append to Current Project** and select a standard episode ZIP or a KomaFlow ZIP backup. Use one package per selection. Review the first new panel and the audio boundary.
+3. **Save** persists the combined project to the current local save slot. Appending itself does not write to that slot or change the original ZIPs. Appending the same ZIP twice adds two copies intentionally.
+
+Author each continuation as an independent episode starting at zero. Do not add the earlier episode length to incoming times. The importer adds the sum of the current panel durations to absolute clips. Panel-relative delays stay unchanged and follow the corresponding new panel. The previous last panel still ends at the same instant. Existing recordings extending past that instant may now overlap the continuation.
+
+The current title, canvas settings, global master gain, ducking, existing tracks, unassigned art and production edits stay in place. New tracks remain separate. An incoming solo group uses local mute settings when the current mixer exists so that earlier sound stays audible. Existing solo switches still apply to the combined mix. Check those switches if new tracks sound silent.
+
+The importer allocates unique panel, track and clip IDs, rewrites incoming references and isolates new assets in a distinct folder. Provide unique IDs within each source episode so anchors are unambiguous. Missing artwork remains an empty slot. The importer never fills it from the current project's images. The optional appendedEpisodes history stores the original import boundary and incoming source details. Playback uses the working panels and clips. Source subtitle notes are kept separately, without retiming the current subtitle list.
+
+The existing 64 MiB and 512-entry ZIP limits apply to each import and to combined ZIP backups. For larger combined projects, use **Download JSON** and restore through **Load Backup**.

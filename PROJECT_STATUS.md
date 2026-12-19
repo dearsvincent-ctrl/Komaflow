@@ -1,5 +1,9 @@
 # KomaFlow status
 
+## Append to Current Project
+
+The Import tab has separate actions for appending and opening a ZIP. The local synthetic 10 + 2 panel test checked original panel values, unsaved edits, file bytes, source manifest, mixer settings, IDs and timing. Decoded export checks located the original narration and both appended cues. An invalid audio anchor left the original project unchanged. Repeated appends, 1.0 cues, 1.1 layouts, IndexedDB reload and ZIP backup restoration passed in Chromium. Physical Android append testing remains pending.
+
 ## Panel ordering
 
 [Release a24e353](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50411491809) passed the live Pages, panel, visual and multitrack suites in Chromium touch emulation. The live VP8 and Opus check returned 6.0 s and 121 resampled frames.

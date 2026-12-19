@@ -43,3 +43,9 @@
 - Added touch and pointer drag handles with edge scrolling, exact moves, before/after image insertion, direct approval of unassigned artwork at a position and undo.
 - Recalculate panel numbering, time and audio ruler positions while retaining panel IDs. Warn when fixed-time audio overlaps changed visuals.
 - Added the ten-panel regression in tests/panels.py. Kept the 1.0 and 1.1 package formats unchanged.
+
+## Append to Current Project
+
+- Added a separate append file picker for episode ZIPs and studio backups. Opening and restoring remain separate replacement operations.
+- Preserve current production data, allocate distinct incoming IDs and asset folders, and retarget incoming audio. Absolute clips start relative to the previous timeline end. Anchored clips retain panel-relative delays.
+- Added synthetic tests for collisions, invalid input, repeated appends, mixed export audio timing and project recovery.
