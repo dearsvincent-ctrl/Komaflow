@@ -2,6 +2,8 @@
 
 ## Fast Export
 
+[Release 3775c93](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50475269078) is live. Hosted Pages, long render, WebM sync, MP4 sync with the AAC test adapter, offline mix, audit, recorder mix, panel and append checks passed sequentially in Linux Chromium. The silent 100-second fixture rendered in 12.17 seconds with 2,400 frames. Five WebM tone onsets were 0.44 ms late. The isolated recorder again returned 6.0 seconds and 121 resampled frames.
+
 Local checks used Chromium 156 on Linux with touch and mobile viewport emulation. A synthetic 100-second project with 200 distinct 1080p PNGs produced all 2,400 expected H.264 frames at 720p24 in 11.25 seconds on this host. Cancellation, restart, unchanged JSON, exact cut and overlay timing, portrait 1080 × 1920 at 24 fps and square 960 × 960 at 60 fps passed. The test masked VideoEncoder to check fallback availability.
 
 WebM VP8 and Opus passed multitrack checks, including ten narration windows, overlapping music, dialogue, effects, ambience, ducking, fades, mute and limiting. Five tone onsets measured within 1 ms of target. MP4 H.264 with FFmpeg-supplied AAC packets also passed the five-point timing check. Native AAC was unavailable here. No physical Android, production NEXUS, hardware acceleration or thermal claims.

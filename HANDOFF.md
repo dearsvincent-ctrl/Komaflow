@@ -2,6 +2,8 @@
 
 ## Fast Export
 
+[Release 3775c93](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50475269078) is live. Hosted Pages, long render, WebM sync, MP4 sync with the AAC test adapter, offline mix, audit, recorder mix, panel and append checks passed sequentially in Linux Chromium. Physical Android and native AAC verification remain open.
+
 Open Export and check the detected format. Both paths use the same picture and audio settings. Run browser suites sequentially. See [export guidance](EXPORT.md) for the device checklist. Next priority is a physical Android Chrome test with native encoders, including long-project memory, cancellation, downloaded file playback and end-of-episode sync. No package migration or production file upload is required.
 
 ## Continuing an episode
