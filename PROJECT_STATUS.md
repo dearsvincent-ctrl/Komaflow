@@ -2,7 +2,9 @@
 
 ## Append to Current Project
 
-The Import tab has separate actions for appending and opening a ZIP. The local synthetic 10 + 2 panel test checked original panel values, unsaved edits, file bytes, source manifest, mixer settings, IDs and timing. Decoded export checks located the original narration and both appended cues. An invalid audio anchor left the original project unchanged. Repeated appends, 1.0 cues, 1.1 layouts, IndexedDB reload and ZIP backup restoration passed in Chromium. Physical Android append testing remains pending.
+[Release 2741e18](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50431620058) passed all five hosted Chromium suites, including the synthetic 10 + 2 append, decoded audio timing and ZIP restoration. Physical Android testing remains pending.
+
+The Import tab has separate actions for appending and opening a ZIP. The local synthetic 10 + 2 panel test checked original panel values, unsaved edits, file bytes, source manifest, mixer settings, IDs and timing. Decoded export checks located the original narration and both appended cues. An invalid audio anchor left the original project unchanged. Repeated appends, 1.0 cues, 1.1 layouts, IndexedDB reload and ZIP backup restoration passed in Chromium.
 
 ## Panel ordering
 

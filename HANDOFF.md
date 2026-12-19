@@ -2,6 +2,8 @@
 
 ## Continuing an episode
 
+[Release 2741e18](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50431620058) passed all five hosted Chromium suites, including the synthetic 10 + 2 append, decoded audio timing and ZIP restoration. Physical Android testing remains pending.
+
 Use Import → Append to Current Project for continuation ZIPs and ZIP backups. Open / Replace Project still replaces the timeline. Generate continuation packages with their own zero-based timeline. See [append rules](EPISODE_FORMAT.md#appending-episode-zips). Verify the join before pressing Save. The current project controls the master and ducking settings. The production ZIP stays with the owner.
 
 ## Panel placement
