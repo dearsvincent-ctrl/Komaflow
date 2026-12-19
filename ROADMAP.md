@@ -1,5 +1,9 @@
 # Approved priorities
 
+## Offline rendering
+
+Fast Export and the recorder fallback are implemented. Prioritize Android Chrome device validation across native AAC availability, hardware encoding, long episodes and target gallery players. Track browser storage limits and review muxer maintenance before expanding formats.
+
 ## Episode continuations
 
 ZIP append supports separate incoming tracks, time offsets, remapped anchors and asset isolation. Next device checks include production-sized continuations, memory and save quotas on Android, and listening across the join.

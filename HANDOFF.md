@@ -1,5 +1,9 @@
 # KomaFlow handoff
 
+## Fast Export
+
+Open Export and check the detected format. Both paths use the same picture and audio settings. Run browser suites sequentially. See [export guidance](EXPORT.md) for the device checklist. Next priority is a physical Android Chrome test with native encoders, including long-project memory, cancellation, downloaded file playback and end-of-episode sync. No package migration or production file upload is required.
+
 ## Continuing an episode
 
 [Release 2741e18](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50431620058) passed all five hosted Chromium suites, including the synthetic 10 + 2 append, decoded audio timing and ZIP restoration. Physical Android testing remains pending.

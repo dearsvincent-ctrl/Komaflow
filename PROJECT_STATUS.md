@@ -1,5 +1,13 @@
 # KomaFlow status
 
+## Fast Export
+
+Local checks used Chromium 156 on Linux with touch and mobile viewport emulation. A synthetic 100-second project with 200 distinct 1080p PNGs produced all 2,400 expected H.264 frames at 720p24 in 11.25 seconds on this host. Cancellation, restart, unchanged JSON, exact cut and overlay timing, portrait 1080 × 1920 at 24 fps and square 960 × 960 at 60 fps passed. The test masked VideoEncoder to check fallback availability.
+
+WebM VP8 and Opus passed multitrack checks, including ten narration windows, overlapping music, dialogue, effects, ambience, ducking, fades, mute and limiting. Five tone onsets measured within 1 ms of target. MP4 H.264 with FFmpeg-supplied AAC packets also passed the five-point timing check. Native AAC was unavailable here. No physical Android, production NEXUS, hardware acceleration or thermal claims.
+
+The six-second real-time recorder produced 162 resampled frames at 20 fps during a concurrent browser test. An isolated retry gave 121 and passed. Recording remains sensitive to scheduling. See [audit and limits](EXPORT.md).
+
 ## Append to Current Project
 
 [Release 2741e18](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50431620058) passed all five hosted Chromium suites, including the synthetic 10 + 2 append, decoded audio timing and ZIP restoration. Physical Android testing remains pending.

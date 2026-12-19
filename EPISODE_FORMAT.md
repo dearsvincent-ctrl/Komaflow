@@ -91,3 +91,9 @@ The current title, canvas settings, global master gain, ducking, existing tracks
 The importer allocates unique panel, track and clip IDs, rewrites incoming references and isolates new assets in a distinct folder. Provide unique IDs within each source episode so anchors are unambiguous. Missing artwork remains an empty slot. The importer never fills it from the current project's images. The optional appendedEpisodes history stores the original import boundary and incoming source details. Playback uses the working panels and clips. Source subtitle notes are kept separately, without retiming the current subtitle list.
 
 The existing 64 MiB and 512-entry ZIP limits apply to each import and to combined ZIP backups. For larger combined projects, use **Download JSON** and restore through **Load Backup**.
+
+## Video rendering
+
+No schema migration is required. The visual clock uses panel durationSec. Set transition.type to cut (default), fade (from black), crossfade or dissolve. A positive transition.durationSec uses the opening seconds of this panel, capped to its duration. A crossfade blends the preceding final pose without shortening either panel. Other transition metadata remains stored and displays as a cut.
+
+The shared painter burns in project subtitles from uploaded SRT or WebVTT timing blocks, or a subtitles array of objects with startSec, endSec and text. These use episode seconds. Appended subtitle lists use their stored append boundary as an offset. Style markup is stripped. ZIP sidecar files remain attachments until selected separately through the subtitle picker. See [video export](EXPORT.md) for frame rates and formats.

@@ -430,8 +430,15 @@
 
         <div class="card">
           <h3>Export Video</h3>
-          <p>Records the picture and audible tracks in real time. Clips stop at the end of the final panel. Keep Chrome in the foreground.</p>
-          <button class="btn btn-primary" id="exportVideoBtn" type="button">Record &amp; Download Video</button>
+          <p id="fastSupport" role="status">Checking encoders…</p>
+          <div class="row">
+            <label class="field">Picture<select id="fastSize"><option value="720">1280 × 720</option><option value="1080">1920 × 1080</option></select></label>
+            <label class="field">Frames / sec<select id="fastFps"><option>24</option><option selected>30</option><option>60</option></select></label>
+          </div>
+          <button class="btn btn-primary" id="fastVideo" disabled>Fast Export</button>
+          <p>Renders without playback. Keep this tab open. The final panel sets the end of the mix.</p>
+          <button class="btn" id="exportVideoBtn" type="button">Record in real time</button>
+          <p>Fallback · Preview size at up to 30 fps. Keep Chrome in the foreground.</p>
           <p id="exportStatus"></p>
         </div>
       </section>
@@ -463,6 +470,15 @@
       <label class="btn">Insert after<input id="afterInput" type="file" accept="image/*"></label>
     </div>
   </dialog>
+  <dialog id="renderDialog" aria-labelledby="renderTitle" style="background:#181c24;color:white;border:1px solid #475569;border-radius:16px;width:min(88vw,380px)">
+    <h3 id="renderTitle">Fast Export</h3>
+    <progress id="renderMeter" max="100" style="width:100%"></progress>
+    <p id="renderStats"></p>
+    <button class="btn" id="cancelRender">Cancel export</button>
+  </dialog>
+  <script src="./vendor/mp4-muxer.js"></script>
+  <script src="./vendor/webm-muxer.js"></script>
+  <script src="./fast-export.js"></script>
   <script src="./panel-order.js"></script>
   <script src="./episode-zip.js"></script>
   <script src="./mixer.js"></script>
@@ -553,6 +569,7 @@
         im.src = src;
         try { await im.decode(); }
         catch { throw Error('Cannot decode image. Try PNG, JPEG or WebP.'); }
+        finally { im.removeAttribute('src'); }
       }
       async function readImage(file) {
         let src = await readFile(file);
@@ -567,6 +584,7 @@
         return src;
       }
       function refresh() {
+        captionSource=null;
         const [w,h] = new Map([['9:16',[720,1280]],['1:1',[960,960]]]).get(project.aspectRatio) || [1280,720];
         canvas.width = w;
         canvas.height = h;
@@ -582,6 +600,7 @@
         renderPanels();
         syncEditor();
         drawPanel(currentIndex,0);
+        if (!byId('tab-export').classList.contains('hidden')) detectExport();
       }
       function normalise(p,i) {
         const number = (v,d) => Number.isFinite(Number(v)) && v != null ? Number(v) : d;
@@ -632,21 +651,90 @@
 
       function getImg(src) {
         if (!src) return null;
-        if (imgCache.has(src)) return imgCache.get(src);
+        if (imgCache.has(src)) {
+          const cached=imgCache.get(src);
+          imgCache.delete(src);
+          imgCache.set(src,cached);
+          return cached;
+        }
         const im = new Image();
         im.onload = () => { if (!playing && project.panels[currentIndex]?.image === src) drawPanel(currentIndex, scrub.value/100); };
         im.src = src;
         imgCache.set(src, im);
+        if (imgCache.size>3) imgCache.delete(imgCache.keys().next().value);
         return im;
       }
 
-      function drawPanel(index, progress) {
+      let captionSource, cues=[];
+      function subtitles(ctx,time) {
+        if (captionSource!==project.subtitles) {
+          captionSource=project.subtitles;
+          cues=[];
+          const seconds=value=>value.replace(',','.').split(':').reduce((n,v)=>60*n+Number(v),0);
+          const lists=[{subtitles:captionSource,startSec:0},...(Array.isArray(project.appendedEpisodes)?project.appendedEpisodes:[])];
+          for (const list of lists) for (const block of Array.isArray(list?.subtitles)?list.subtitles:[]) {
+            const offset=Number(list.startSec)||0;
+            if (typeof block==='string') {
+              const m=block.match(/([\d:.,]+)\s*-->\s*([\d:.,]+)[^\n]*\n([\s\S]+)/);
+              if (m) cues.push({startSec:offset+seconds(m[1]),endSec:offset+seconds(m[2]),text:m[3]});
+            } else if (block?.text) cues.push({...block,startSec:offset+Number(block.startSec),endSec:offset+Number(block.endSec)});
+          }
+        }
+        const lines=cues.filter(c=>time>=c.startSec && time<c.endSec)
+          .flatMap(c=>String(c.text).replace(/<[^>]+>/g,'').trim().split(/\r?\n/));
+        if (!lines.length) return;
+        ctx.save();
+        ctx.font='bold 34px sans-serif';
+        ctx.textAlign='center';
+        lines.forEach((line,i)=>{
+          const y=canvas.height-50-46*(lines.length-i-1);
+          const w=Math.min(ctx.measureText(line).width,canvas.width-100)+30;
+          ctx.fillStyle='rgba(0,0,0,.8)';
+          ctx.fillRect(canvas.width/2-w/2,y-34,w,45);
+          ctx.fillStyle='white';
+          ctx.fillText(line,canvas.width/2,y,canvas.width-100);
+        });
+        ctx.restore();
+      }
+      function paint(ctx,index,part,image) {
+        const p=project.panels[index];
+        paintPanel(ctx,index,part,image(index));
+        if (!p) return;
+        const seconds=part*p.durationSec;
+        const tr=p.transition, amount=1-seconds/Math.min(p.durationSec,tr?.durationSec||0);
+        if (amount>0) {
+          ctx.save();
+          ctx.globalAlpha=amount;
+          if (index && ['crossfade','dissolve'].includes(tr.type)) {
+            const prev=image(index-1);
+            if (prev?.naturalWidth || prev?.width) {
+              const surface=paint.buffer ??= document.createElement('canvas');
+              if (surface.width!==ctx.canvas.width || surface.height!==ctx.canvas.height) {
+                surface.width=ctx.canvas.width;
+                surface.height=ctx.canvas.height;
+                surface.getContext('2d').scale(surface.width/canvas.width,surface.height/canvas.height);
+              }
+              paintPanel(surface.getContext('2d'),index-1,1,prev);
+              ctx.drawImage(surface,0,0,canvas.width,canvas.height);
+            }
+          } else if (tr.type==='fade') {
+            ctx.fillStyle='black';
+            ctx.fillRect(0,0,canvas.width,canvas.height);
+          }
+          ctx.restore();
+        }
+        subtitles(ctx,studio.panelStart(index)+seconds);
+      }
+      function drawPanel(index,progress) {
+        paint(ctx,index,progress,i=>getImg(project.panels[i]?.image));
+      }
+      function paintPanel(ctx,index,progress,im) {
         const p = project.panels[index];
         ctx.fillStyle = "#000";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         if (!p) return;
 
-        const im = getImg(p.image);
+
         const sZoom = p.camera?.start?.zoom ?? 1;
         const eZoom = p.camera?.end?.zoom ?? sZoom;
         const sX = p.camera?.start?.x ?? 0;
@@ -662,13 +750,13 @@
         const shakeX = fxOn(p,"shake") ? Math.sin(progress * 40) * 10 : 0;
         const shakeY = fxOn(p,"shake") ? Math.cos(progress * 37) * 8 : 0;
 
-        if (im && im.complete && im.naturalWidth > 0) {
+        if (im && im.complete!==false && (im.naturalWidth || im.width)) {
           ctx.save();
           ctx.translate(canvas.width / 2 + ox + shakeX, canvas.height / 2 + oy + shakeY);
           ctx.scale(zoom, zoom);
-          const ratio = (p.fit === "fill" ? Math.max : Math.min)(canvas.width / im.naturalWidth, canvas.height / im.naturalHeight);
-          const w = im.naturalWidth * ratio;
-          const h = im.naturalHeight * ratio;
+          const ratio = (p.fit === "fill" ? Math.max : Math.min)(canvas.width / (im.naturalWidth||im.width), canvas.height / (im.naturalHeight||im.height));
+          const w = (im.naturalWidth||im.width) * ratio;
+          const h = (im.naturalHeight||im.height) * ratio;
           ctx.drawImage(im, -w / 2, -h / 2, w, h);
           ctx.restore();
         }
@@ -726,7 +814,15 @@
         });
       }
 
+      // Native lazy loading may eagerly decode data URLs. Only attach nearby thumbnails.
+      const thumbnails=window.IntersectionObserver && new IntersectionObserver(entries=>{
+        for (const {target,isIntersecting} of entries) {
+          if (isIntersecting) target.src=target.art;
+          else target.removeAttribute('src');
+        }
+      },{rootMargin:'250px'});
       function renderPanels() {
+        thumbnails?.disconnect();
         ordering.controls();
         const grid = document.getElementById("panelGrid");
         grid.innerHTML = "";
@@ -734,7 +830,10 @@
           const card = document.createElement("div");
           card.className = "panel-card" + (idx === currentIndex ? " active" : "");
           const thumb=document.createElement('img');
-          thumb.src=p.image||DEMO_VOID;
+          thumb.loading="lazy";
+          thumb.art=p.image||DEMO_VOID;
+          if (thumbnails && project.panels.length>12) thumbnails.observe(thumb);
+          else thumb.src=thumb.art;
           thumb.alt=p.image?'Panel image':'Awaiting image';
           thumb.draggable=false;
           const meta=document.createElement('div');
@@ -1152,6 +1251,7 @@
           if (!f) return;
           const text = await f.text();
           project.subtitles = text.split(/\r?\n\r?\n/).filter(Boolean);
+          drawPanel(currentIndex,scrub.value/100);
           toast(`Loaded ${project.subtitles.length} subtitle blocks`);
         } catch (err) { toast("Subtitle load failed"); }
         finally { e.target.value = ""; }
@@ -1202,7 +1302,7 @@
 
       function locate(t) {
         let left=t, i=0;
-        while (i<project.panels.length-1 && left>=project.panels[i].durationSec) {
+        while (i<project.panels.length-1 && left+1e-9>=project.panels[i].durationSec) {
           left-=project.panels[i++].durationSec;
         }
         return [i,Math.min(1,Math.max(0,left/(project.panels[i]?.durationSec||1)))];
@@ -1298,6 +1398,62 @@
         toast('ZIP download requested');
       });
 
+      let probeId=0;
+      async function detectExport() {
+        const id=++probeId;
+        byId('fastVideo').disabled=true;
+        const size=byId('fastSize');
+        const scale=Number(size.value)/720;
+        for (const option of size.options) {
+          const k=Number(option.value)/720;
+          option.textContent=(canvas.width*k)+' × '+(canvas.height*k);
+        }
+        const config=typeof FastExport==='undefined' ? null :
+          await FastExport.probe(canvas.width*scale,canvas.height*scale,Number(byId('fastFps').value),studio.hasAudio());
+        if (id!==probeId) return;
+        byId('fastSupport').textContent=config ? config.label :
+          'Fast Export unavailable with these settings. Try 720p at 30 fps or record in real time.';
+        byId('fastVideo').disabled=!config;
+        return config;
+      }
+      byId('fastSize').onchange=byId('fastFps').onchange=detectExport;
+      byId('fastVideo').onclick=()=>busy('Fast export failed',async()=>{
+        const dialog=byId('renderDialog'), status=byId('exportStatus');
+        const controller=new AbortController();
+        const cancel=()=>{controller.abort();byId('renderStats').textContent='Cancelling…';};
+        byId('cancelRender').onclick=cancel;
+        dialog.oncancel=e=>{e.preventDefault();cancel();};
+        status.textContent='';
+        byId('renderStats').textContent='Preparing…';
+        byId('renderMeter').value=0;
+        dialog.showModal();
+        try {
+          if (!project.panels.length || project.panels.some(p=>!p.image)) throw Error('Add all panel images first.');
+          const config=await detectExport();
+          if (!config) throw Error('No compatible encoder. Use real-time recording.');
+          log('offline export',{codec:config.video.codec,acceleration:config.video.hardwareAcceleration,audio:config.audio?.codec});
+          const blob=await FastExport.render({config,scale:canvas.width/config.video.width,project,studio,paint,locate,signal:controller.signal,
+            progress(done,total,elapsed) {
+              const speed=done/elapsed, pct=Math.floor(100*done/total);
+              byId('renderMeter').value=pct;
+              byId('renderStats').textContent=pct+'% · '+done+' / '+total+' frames · '+
+                (done ? speed.toFixed(1)+' fps · ~'+Math.ceil((total-done)/speed)+' s left':'estimating speed…');
+            }});
+          controller.signal.throwIfAborted();
+          download(blob,config.mp4?'komaflow.mp4':'komaflow.webm');
+          status.textContent=config.label+' complete. Check Downloads.';
+        } catch(error) {
+          if (controller.signal.aborted) status.textContent='Export cancelled.';
+          else {
+            status.textContent='Fast Export failed — '+error.message+' Try real-time recording.';
+            throw error;
+          }
+        } finally {
+          dialog.close();
+          dialog.oncancel=byId('cancelRender').onclick=null;
+          paint.buffer=null;
+        }
+      });
       async function recordTimeline(status) {
         if (!project.panels.length || project.panels.some(p=>!p.image)) throw Error('Add all panel images first.');
         if (!canvas.captureStream || !window.MediaRecorder) throw Error('Recording unavailable. Open directly in Chrome.');
@@ -1305,7 +1461,7 @@
         const mix=await studio.prepare(0,true);
         let recorder,stream,interrupt;
         try {
-          for (const p of project.panels) await getImg(p.image).decode();
+          for (const p of project.panels.slice(0,2)) await getImg(p.image).decode();
           drawPanel(0,0);
           stream=canvas.captureStream(30);
           if (mix) stream.addTrack(mix.stream.getAudioTracks()[0]);
@@ -1333,7 +1489,11 @@
               try {
                 if (recorder.state==='inactive') return;
                 const t=mix ? mix.now() : (performance.now()-origin)/1000;
-                drawPanel(...locate(t));
+                const [index,part]=locate(t);
+                const image=getImg(project.panels[index].image);
+                if (!image.naturalWidth) throw Error('Artwork fell behind at panel '+(index+1)+'. Try Fast Export or smaller images.');
+                drawPanel(index,part);
+                getImg(project.panels[index+1]?.image);
                 if (t>=duration) {
                   complete=true;
                   recorder.stop();
@@ -1378,6 +1538,7 @@
             document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab);
           });
           if (tab==='audio') studio.render();
+          if (tab==='export') detectExport();
         };
       });
 

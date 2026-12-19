@@ -15,3 +15,4 @@
 - Keep preview and export on the same episode clock and graph. Maintain version 1.0 import, preserve cue notes and never change panel timing automatically. Update EPISODE_FORMAT.md with schema changes.
 - Keep panel identity separate from display order. Run python tests/panels.py locally and with --live after publishing panel changes. Use synthetic fixtures for development. The owner handles real production packages on Android and does not need to send the ZIP.
 - Separate ZIP replacement and append. Run python tests/append.py locally and with --live after release. Never match continuation artwork against existing project assets or shift an already anchored clip twice.
+- Keep the offline painter and mixer shared with playback. Follow EXPORT.md for sequential frame, sync, long-project and recorder checks. Distinguish the AAC test adapter from native encoding and a hardware preference from verified acceleration.

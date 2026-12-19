@@ -177,19 +177,22 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
     for (const [s,e] of ranges) points.push([s-.08,1],[s,.28],[e,.28],[e+.3,1]);
     return points;
   }
-  // One Web Audio graph and clock for both the speakers and MediaRecorder.
-  async function prepare(from,record=false) {
-    document.querySelectorAll('audio').forEach(el=>el.pause());
+  // Same signal path for playback, recording and sample-aligned offline blocks.
+  async function prepare(from,record=false,block=null) {
+    if (!block) document.querySelectorAll('audio').forEach(el=>el.pause());
     const a=project().audio;
-    const clips=active().filter(c=>start(c)+c.durationSec>from);
+    const end=Math.min(length(),block ? from+block.frames/block.rate : Infinity);
+    const all=block?.clips || active();
+    const clips=all.filter(c=>start(c)+c.durationSec>from && start(c)<end);
     if (!clips.length) return null;
-    context ??= new AudioContext({latencyHint:'interactive'});
-    await context.resume();
-    const ctx=context;
+    if (!block) {
+      context ??= new AudioContext({latencyHint:'interactive'});
+      await context.resume();
+    }
+    const ctx=block ? new OfflineAudioContext(2,block.frames,block.rate) : context;
     // Preflight all clip bounds against the saved peaks, then keep only a short
     // scheduling window in flight. Repeated uses share the same PCM while active.
     const jobs=clips.map(c=>({c,t:start(c)})).sort((x,y)=>x.t-y.t);
-    const end=length();
     const held=new Map(), nodes=new Set();
     for (const {c} of jobs) {
       const duration=peaks.get(c.file)?.duration;
@@ -201,9 +204,10 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
       if (!held.has(file)) held.set(file,{pcm:await buffer(file),uses:0});
       return held.get(file);
     }
-    const horizon=5;
+    const horizon=block ? Infinity : 5;
     for (const {c,t} of jobs) {
       if (t>from+horizon) break;
+      block?.signal.throwIfAborted();
       await acquire(c.file);
     }
     const output=record ? ctx.createMediaStreamDestination() : ctx.destination;
@@ -223,7 +227,7 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
       buses.set(t.id,{bus,duck});
     }
     let origin, timer, closed=false, error;
-    const curve=duckCurve(clips,a);
+    const curve=block?.curve || duckCurve(all,a);
     const now=()=>from+Math.max(0,ctx.currentTime-origin);
     function schedule({c,t},entry) {
       const source=ctx.createBufferSource(), gain=ctx.createGain();
@@ -259,9 +263,10 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
       } catch(e) { error=e; }
     }
     return {
+      offline:block ? ()=>ctx.startRendering() : null,
       stream:record ? output.stream : null,
       begin() {
-        origin=ctx.currentTime+.025;
+        origin=block ? 0 : ctx.currentTime+.025;
         if (a.ducking) for (const t of a.tracks) {
           if (t.kind==='music') automate(buses.get(t.id).duck.gain,curve,from,origin);
         }
@@ -607,5 +612,19 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
       c.startSec=start(c);c.panelId=null;
     }
   }
-  return {prepare,validate,importCues,reset,render,tick,detach,panelStart,length};
+  function offlineMix() {
+    const clips=active();
+    if (!clips.length) return null;
+    const curve=duckCurve(clips,project().audio);
+    return async (offset,frames,rate,signal)=>{
+      const session=await prepare(offset/rate,false,{frames,rate,signal,clips,curve});
+      if (!session) return null; // Emit silence in gaps to keep encoder timestamps continuous.
+      try {
+        signal.throwIfAborted();
+        session.begin();
+        return await session.offline();
+      } finally { session.close(); }
+    };
+  }
+  return {prepare,offlineMix,hasAudio:()=>active().length>0,validate,importCues,reset,render,tick,detach,panelStart,length};
 }

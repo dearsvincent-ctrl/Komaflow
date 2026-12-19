@@ -1,5 +1,11 @@
 # Change history
 
+## Fast Export
+
+- Added timestamp-based WebCodecs output, MP4 and WebM negotiation, an offline multitrack mix, frame progress, speed, ETA and cancellation.
+- Shared captions, cuts, fades and dissolves across preview and both exports. Preserved the recorder and bounded preview artwork lookahead.
+- Added local MIT muxers and synthetic timing, cancellation, multitrack and 200-panel checks. See [export details](EXPORT.md).
+
 ## Unreleased — Audit preparation
 
 - Established the five coordination documents and an isolated browser probe.
