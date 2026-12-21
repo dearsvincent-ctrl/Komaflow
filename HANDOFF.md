@@ -2,6 +2,8 @@
 
 ## Fast Export 2.0 and saves
 
+[Release eebc162](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50698931093) is live. Hosted Chromium checks passed for all three export paths, timed overlays, sync, multitrack mix, cache invalidation, cancellation, legacy saves, stale-tab protection, recovery, panel ordering, ZIP append and Pages. MP4 audio tests substituted FFmpeg for AAC. Scale and graphics benchmarks ran locally. Physical Android remains pending.
+
 Read [performance and rollback](PERFORMANCE.md). Select Export → Fast Export 2.0. A repeat can reuse compressed video groups within the current tab. An audio or metadata edit still remixes sound. Draft autosave is opt-in per session and separate from manual Save. Previous save and Recover draft are in Export. Back up as JSON before any downgrade.
 
 Physical Android testing remains with the owner. Record device model, Chrome version, resolution, renderer, frame rate, codec label, first and repeat times, heat and end-of-episode sync. Keep private production files local. The test machine had software graphics. Native AAC and the proposed 20-minute target are unverified.

@@ -2,6 +2,8 @@
 
 ## Fast Export 2.0 and saves
 
+[Release eebc162](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50698931093) is live. Hosted Chromium checks passed for all three export paths, timed overlays, sync, multitrack mix, cache invalidation, cancellation, legacy saves, stale-tab protection, recovery, panel ordering, ZIP append and Pages. MP4 audio tests substituted FFmpeg for AAC. Scale and graphics benchmarks ran locally. Physical Android remains pending.
+
 Local Pages, audit, audio, panel, append, frame, sync, cache and recovery checks passed. The legacy IDB and stale-tab test initially missed recorder cancellation with a background test tab. Bringing the recording tab to the foreground verified cancellation before any download. The subtitle test initially expected only one invalidated group, but replacing its list removed the existing caption and added a new one in a second group. The corrected two-group check passed.
 
 [Results and limitations](PERFORMANCE.md) include 100, 250, 500 and 1,000-panel runs and the two-panel NEXUS timing project with substitute photographic artwork. The 1,000-panel fixture ran for 500 seconds and exported in 83.00 seconds versus 122.26 seconds previously. First-export picture and sound streams matched the stable version byte-for-byte. All timestamps matched. Partially cached repeats had minor lossy encoding differences beyond the cache boundary. The 24 MiB cache reused 3,216 of 12,000 frames in that case.
