@@ -1,5 +1,7 @@
 # Video export
 
+See [Fast Export 2.0, save performance and rollback](PERFORMANCE.md) for the optimized mode, measured results and remaining limits. The original Fast Export path remains selectable.
+
 Open **Export** in the hosted studio. Fast Export shows the format detected for the current mix. Select the picture size and frame rate, then tap **Fast Export**. Progress counts encoded frames and shows average speed and approximate remaining seconds. Keep Chrome visible and the screen awake. Cancel discards the partial movie. The exporter pauses playback and leaves the project, panel durations, saved settings and edit position alone.
 
 - Fast Export offers the project preview size and 1.5× size in landscape, portrait and square. Default is 30 fps. Also available are 24 and 60 fps. These choices apply only to Fast Export.

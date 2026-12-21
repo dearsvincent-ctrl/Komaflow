@@ -37,6 +37,7 @@ def run(browser,url):
     page.goto(url)
     page.set_default_timeout(15000)
     loc=page.locator
+    button='fast2Video' if '--fast2' in sys.argv else 'fastVideo'
     def wait():page.wait_for_function("()=>!document.querySelector('.app').inert")
     wait()
     loc('[data-tab=export]').tap()
@@ -53,7 +54,7 @@ def run(browser,url):
             with page.expect_download(timeout=240000 if '--long' in sys.argv else 15000) as d:
                 loc('#'+id).tap()
             wait()
-            if id=='fastVideo':print(loc('#exportStatus').text_content(),round(time.monotonic()-start,2),'s')
+            if id==button:print(loc('#exportStatus').text_content(),round(time.monotonic()-start,2),'s')
             return d.value.path()
         except Exception:
             print(errors,loc('#fastSupport').text_content(),loc('#exportStatus').text_content())
@@ -65,7 +66,7 @@ def run(browser,url):
     panels[3]['fx']={'flash':True,'vignette':True}
     load(dict(panels=panels,subtitles=['1\n00:00:00,100 --> 00:00:00,300\nCaption']))
     before=snapshot()
-    video=download('fastVideo')
+    video=download(button)
     assert snapshot()==before
     codec=check_movie(video,60,30,1280,720)
     assert codec=='h264' if 'MP4' in loc('#fastSupport').text_content() else codec=='vp8'
@@ -83,25 +84,25 @@ def run(browser,url):
         load(dict(panels=panels[:1],aspectRatio=ratio))
         loc('#fastSize').select_option('1080' if fps==24 else '720')
         loc('#fastFps').select_option(str(fps))
-        check_movie(download('fastVideo'),fps//2,fps,w,h)
+        check_movie(download(button),fps//2,fps,w,h)
     n=200 if '--long' in sys.argv else 16
     load(dict(panels=[panel(i) for i in range(n)]))
     loc('#fastFps').select_option('24')
     before=snapshot()
-    loc('#fastVideo').tap()
+    loc('#'+button).tap()
     page.wait_for_function("()=>document.querySelector('#renderMeter').value>0")
     print(loc('#renderStats').text_content())
     loc('#cancelRender').tap()
     wait()
     assert 'cancelled' in loc('#exportStatus').text_content()
     assert before==snapshot()
-    check_movie(download('fastVideo'),12*n,24,1280,720)
+    check_movie(download(button),12*n,24,1280,720)
     assert before==snapshot()
     print('Cancellation, restart and project integrity passed for',n,'images')
     page.evaluate('window.VideoEncoder=undefined')
     loc('[data-tab=export]').tap()
     page.wait_for_function("()=>document.querySelector('#fastSupport').textContent.includes('unavailable')")
-    assert loc('#fastVideo').is_disabled() and loc('#exportVideoBtn').is_enabled()
+    assert loc('#'+button).is_disabled() and loc('#exportVideoBtn').is_enabled()
     assert not errors,errors
     page.close()
 

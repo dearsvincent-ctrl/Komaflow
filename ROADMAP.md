@@ -1,5 +1,9 @@
 # Approved priorities
 
+## Fast Export 2.0 and saves
+
+The optimized renderer, incrementally saved media, draft recovery and ZIP reuse are implemented. The performance target of 10–20× on capable Android devices is still open. Measure sustained device performance and native AAC before claiming a production speed. Validate memory on high-entropy art and large source audio. Only adopt a GPU painter if it matches existing pixels and improves whole exports. Review larger portable archives separately from entry-count scaling.
+
 ## Offline rendering
 
 Fast Export and the recorder fallback are implemented. Prioritize Android Chrome device validation across native AAC availability, hardware encoding, long episodes and target gallery players. Track browser storage limits and review muxer maintenance before expanding formats.

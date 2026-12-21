@@ -182,7 +182,7 @@ def run(browser,url,tmp):
     assert 'Restored' in loc('#importSummary').text_content(),loc('#importSummary').text_content()
     assert snapshot()['audio']==a
     tab('export')
-    video=download('fastVideo' if '--fast' in sys.argv else 'exportVideoBtn')
+    video=download('fast2Video' if '--fast2' in sys.argv else 'fastVideo' if '--fast' in sys.argv else 'exportVideoBtn')
     probe(video)
     if '--sample' in sys.argv:
         Path('../KomaFlow-audio-check.zip').write_bytes(archive.read_bytes())
@@ -254,7 +254,7 @@ def run(browser,url,tmp):
     upload('zipInput',pack)
     assert len(snapshot()['audio']['clips'])==11
     tab('export')
-    video=download('fastVideo' if '--fast' in sys.argv else 'exportVideoBtn')
+    video=download('fast2Video' if '--fast2' in sys.argv else 'fastVideo' if '--fast' in sys.argv else 'exportVideoBtn')
     pcm=np.frombuffer(subprocess.check_output(['ffmpeg','-v','error','-i',str(video),'-vn','-f','f32le','-']),dtype='<f4')
     channels,rate=map(int,subprocess.check_output(['ffprobe','-v','error','-select_streams','a:0','-show_entries','stream=channels,sample_rate','-of','csv=p=0',str(video)]).decode().strip().split(',')[::-1])
     peak=float(np.max(np.abs(pcm)))

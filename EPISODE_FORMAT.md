@@ -15,7 +15,7 @@ NEXUS_EP001/
   subtitles/episode.vtt
 ```
 
-Use standard ZIP Store or Deflate, up to 512 entries including folders, 64 MiB compressed and 64 MiB combined unpacked. Avoid encryption, ZIP64, absolute paths, duplicate names and parent traversal. Use PNG, JPEG or WebP artwork. Optimize images for phone memory. Do not embed base64 in the source manifest when packaging separate files.
+Use standard ZIP Store or Deflate, up to 4,096 entries including folders, 64 MiB compressed and 64 MiB combined unpacked. Avoid encryption, ZIP64, absolute paths, duplicate names and parent traversal. Use PNG, JPEG or WebP artwork. Optimize images for phone memory. Do not embed base64 in the source manifest when packaging separate files.
 
 - Set panels[].image to the artwork path, e.g. `panels/panel-01.png`. Include stable id and numeric order, durationSec, camera.start and camera.end with x, y and zoom, optional easing, fx and transition.
 - Preserve narration as cue objects with id, text, startSec and audioFile. For spoken dialogue use audioCues with type, speaker, text, startSec and file. Set audioFile or file to null if there is no recording. Otherwise use a path such as `audio/voice.wav`.
@@ -90,7 +90,7 @@ The current title, canvas settings, global master gain, ducking, existing tracks
 
 The importer allocates unique panel, track and clip IDs, rewrites incoming references and isolates new assets in a distinct folder. Provide unique IDs within each source episode so anchors are unambiguous. Missing artwork remains an empty slot. The importer never fills it from the current project's images. The optional appendedEpisodes history stores the original import boundary and incoming source details. Playback uses the working panels and clips. Source subtitle notes are kept separately, without retiming the current subtitle list.
 
-The existing 64 MiB and 512-entry ZIP limits apply to each import and to combined ZIP backups. For larger combined projects, use **Download JSON** and restore through **Load Backup**.
+The existing 64 MiB and 4,096-entry ZIP limits apply to each import and to combined ZIP backups. For larger combined projects, use **Download JSON** and restore through **Load Backup**.
 
 ## Video rendering
 

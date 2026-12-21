@@ -53,7 +53,7 @@ def test(page,url):
         packageFiles=[dict(path='tone.wav',data='data:audio/wav;base64,'+base64.b64encode(tone(600,.5)).decode())])
     page.locator('#importBackupInput').set_input_files(dict(name='sync.json',mimeType='application/json',buffer=json.dumps(data).encode()))
     page.wait_for_function("()=>!document.querySelector('#importBackupInput').value")
-    with page.expect_download(timeout=20000) as d:page.locator('#fastVideo').tap()
+    with page.expect_download(timeout=20000) as d:page.locator('#fast2Video' if '--fast2' in sys.argv else '#fastVideo').tap()
     path=d.value.path()
     print(page.locator('#exportStatus').text_content())
     check_movie(path,180,30,1280,720)

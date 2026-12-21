@@ -1,5 +1,12 @@
 # Change history
 
+## Fast Export 2.0 and project checkpoints
+
+- Added a third export path, per-device diagnostics, frame reuse and bounded keyframe group caching. Kept the earlier renderer and real-time recorder selectable. Added recorder cancellation and progress.
+- Added atomic incremental manual saves, recovery of the previous save, opt-in session draft autosave and protection against stale tabs. Kept legacy IndexedDB data.
+- Reused prepared ZIP payloads and checksums, added worker batching, raised the entry ceiling to 4,096 and kept the 64 MiB byte limit. Added save progress and cancellation.
+- Documented reproducible comparisons, limits and the stable-before-fast2 rollback tag in [performance notes](PERFORMANCE.md).
+
 ## Fast Export
 
 - Added timestamp-based WebCodecs output, MP4 and WebM negotiation, an offline multitrack mix, frame progress, speed, ETA and cancellation.

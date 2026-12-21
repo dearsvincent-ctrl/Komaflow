@@ -1,5 +1,11 @@
 # KomaFlow handoff
 
+## Fast Export 2.0 and saves
+
+Read [performance and rollback](PERFORMANCE.md). Select Export → Fast Export 2.0. A repeat can reuse compressed video groups within the current tab. An audio or metadata edit still remixes sound. Draft autosave is opt-in per session and separate from manual Save. Previous save and Recover draft are in Export. Back up as JSON before any downgrade.
+
+Physical Android testing remains with the owner. Record device model, Chrome version, resolution, renderer, frame rate, codec label, first and repeat times, heat and end-of-episode sync. Keep private production files local. The test machine had software graphics. Native AAC and the proposed 20-minute target are unverified.
+
 ## Fast Export
 
 [Release 3775c93](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50475269078) is live. Hosted Pages, long render, WebM sync, MP4 sync with the AAC test adapter, offline mix, audit, recorder mix, panel and append checks passed sequentially in Linux Chromium. Physical Android and native AAC verification remain open.

@@ -417,6 +417,12 @@
       <section id="tab-export" class="hidden">
         <div class="card">
           <h3>Project Backup</h3>
+          <label><input type="checkbox" id="autoDraft"> Autosave a separate draft in this session</label>
+          <div class="row">
+            <button class="btn" id="open-draft">Recover draft</button>
+            <button class="btn" id="open-previous">Previous save</button>
+          </div>
+          <p id="saveStatus" role="status"></p>
           <p>Back up the entire episode including audio. Open ZIP backups in Import.</p>
           <div class="row">
             <button class="btn btn-primary" id="exportZipBtn">Episode ZIP</button>
@@ -435,11 +441,19 @@
             <label class="field">Picture<select id="fastSize"><option value="720">1280 × 720</option><option value="1080">1920 × 1080</option></select></label>
             <label class="field">Frames / sec<select id="fastFps"><option>24</option><option selected>30</option><option>60</option></select></label>
           </div>
-          <button class="btn btn-primary" id="fastVideo" disabled>Fast Export</button>
+          <button class="btn btn-primary" id="fast2Video" disabled>Fast Export 2.0</button>
+          <p id="cacheStatus">Reuses unchanged video in this tab. Audio is mixed each time.</p>
+          <div class="row">
+            <button class="btn" id="clearCache">Clear export cache</button>
+          </div>
+          <button class="btn" id="fastVideo" disabled>Fast Export</button>
           <p>Renders without playback. Keep this tab open. The final panel sets the end of the mix.</p>
-          <button class="btn" id="exportVideoBtn" type="button">Record in real time</button>
+          <button class="btn" id="exportVideoBtn" type="button">Real-Time Export</button>
           <p>Fallback · Preview size at up to 30 fps. Keep Chrome in the foreground.</p>
           <p id="exportStatus"></p>
+          <details><summary>Last export diagnostics</summary>
+            <p id="renderProfile">Run Fast Export to measure this device.</p>
+          </details>
         </div>
       </section>
     </main>
@@ -478,8 +492,11 @@
   </dialog>
   <script src="./vendor/mp4-muxer.js"></script>
   <script src="./vendor/webm-muxer.js"></script>
+  <script src="./render-plan.js"></script>
   <script src="./fast-export.js"></script>
   <script src="./panel-order.js"></script>
+  <script src="./zip-assets.js"></script>
+  <script src="./local-save.js"></script>
   <script src="./episode-zip.js"></script>
   <script src="./mixer.js"></script>
   <script>
@@ -565,6 +582,15 @@
       const fxOn = (p,k) => typeof p.fx === 'object' ? !!p.fx?.[k] : p.fx === k;
       function readFile(f, mode='data') { return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error || Error('Cannot read file'));mode==='text'?r.readAsText(f):r.readAsDataURL(f);}); }
       async function validateImage(src) {
+        // HTMLImageElement.decode can populate the browser's image cache for every imported panel.
+        if (window.createImageBitmap && Uint8Array.fromBase64 && /^data:image\/(png|jpeg|webp);base64,/i.test(src)) {
+          try {
+            const bytes=Uint8Array.fromBase64(src.slice(src.indexOf(',')+1));
+            const bitmap=await createImageBitmap(new Blob([bytes]));
+            bitmap.close();
+            return;
+          } catch { /* Try the browser image loader for files rejected by ImageBitmap. */ }
+        }
         const im = new Image();
         im.src = src;
         try { await im.decode(); }
@@ -584,7 +610,9 @@
         return src;
       }
       function refresh() {
+        if (typeof RenderPlan!=='undefined') RenderPlan.releaseOld(project);
         captionSource=null;
+        if (byId('autoDraft').checked) draftSoon();
         const [w,h] = new Map([['9:16',[720,1280]],['1:1',[960,960]]]).get(project.aspectRatio) || [1280,720];
         canvas.width = w;
         canvas.height = h;
@@ -623,8 +651,6 @@
           request.onblocked = ()=>reject(Error('Close other KomaFlow tabs and retry.'));
         });
       }
-      async function store(value){const d=await db();return new Promise((resolve,reject)=>{const t=d.transaction('projects',value===undefined?'readonly':'readwrite');const st=t.objectStore('projects');const r=value===undefined?st.get('current'):st.put(value,'current');t.oncomplete=()=>{d.close();resolve(r.result);};t.onerror=()=>{d.close();reject(t.error);};t.onabort=t.onerror;});}
-
       let playing = false;
       let position=0, session=null, clock=null, generation=0;
       let rafId = 0;
@@ -666,7 +692,7 @@
       }
 
       let captionSource, cues=[];
-      function subtitles(ctx,time) {
+      function captionLines(time) {
         if (captionSource!==project.subtitles) {
           captionSource=project.subtitles;
           cues=[];
@@ -680,8 +706,11 @@
             } else if (block?.text) cues.push({...block,startSec:offset+Number(block.startSec),endSec:offset+Number(block.endSec)});
           }
         }
-        const lines=cues.filter(c=>time>=c.startSec && time<c.endSec)
+        return cues.filter(c=>time>=c.startSec && time<c.endSec)
           .flatMap(c=>String(c.text).replace(/<[^>]+>/g,'').trim().split(/\r?\n/));
+      }
+      function subtitles(ctx,time) {
+        const lines=captionLines(time);
         if (!lines.length) return;
         ctx.save();
         ctx.font='bold 34px sans-serif';
@@ -1369,13 +1398,87 @@
       }
       byId('playBtn').onclick=play;
 
-      document.getElementById('saveBtn').onclick = ()=>busy('Save failed',async ()=>{
-        try { await store(project); }
-        catch (e) { throw Error(e.name + ' — storage unavailable. Download a JSON backup in Export.'); }
-        log('saved',{panels:project.panels.length});
-        toast('Saved locally');
+      const checkpoints=localSaves(db);
+      let draftTimer, dirty=false;
+      function draftSoon() {
+        clearTimeout(draftTimer);
+        if (!byId('autoDraft').checked) return;
+        dirty=true;
+        draftTimer=setTimeout(async()=>{
+          if (app.inert || playing) return draftSoon();
+          if (!dirty || !project.panels.length) return;
+          dirty=false;
+          try {
+            await checkpoints.save(project,'draft');
+            byId('saveStatus').textContent='Draft saved locally. Your manual save is unchanged.';
+          } catch(e) { byId('saveStatus').textContent='Draft failed — '+e.message; }
+        },2500);
+      }
+      app.addEventListener('change',e=>{
+        if (e.target.type==='file' && e.target.id!=='importBackupInput') draftSoon();
       });
-
+      app.addEventListener('input',e=>{
+        if (!e.target.closest('#tab-export') && e.target!==scrub) draftSoon();
+      });
+      app.addEventListener('click',e=>{
+        if (e.target.closest('#tab-panels,#tab-edit,#tab-audio,#tab-import')) draftSoon();
+      });
+      document.addEventListener('pointerup',e=>{
+        if (e.target.closest?.('.lane,#panelGrid,#panelActions')) draftSoon();
+      });
+      byId('autoDraft').onchange=()=>draftSoon();
+      for (const slot of ['draft','previous']) byId('open-'+slot).onclick=()=>busy('Recovery failed',async()=>{
+        const saved=await checkpoints.load(slot);
+        if (!saved) return toast('No '+slot+' save available.');
+        if (!confirm('Load this '+slot+' save? This replaces unsaved edits in the editor.')) return;
+        clearTimeout(draftTimer);
+        await importManifest(saved,true);
+        toast('Recovered locally. Tap Save to keep this version.');
+      });
+      function saveTask(zip) {
+        return busy(zip?'ZIP backup failed':'Save failed',async()=>{
+          const dialog=byId('renderDialog'), controller=new AbortController(), signal=controller.signal;
+          const start=performance.now(), status=byId('saveStatus');
+          const cancel=()=>controller.abort();
+          dialog.oncancel=e=>{e.preventDefault();cancel();};
+          byId('cancelRender').textContent='Cancel save';
+          byId('cancelRender').onclick=cancel;
+          byId('renderTitle').textContent=zip?'Building ZIP':'Saving locally';
+          function progress(n,total) {
+            const pct=Math.floor(100*n/total),seconds=(performance.now()-start)/1000;
+            byId('renderMeter').value=pct;
+            byId('renderStats').textContent=pct+'% · '+(n?'~'+Math.ceil(seconds*(total-n)/n)+' s left':'Preparing assets…');
+          }
+          progress(0,1);
+          dialog.showModal();
+          try {
+            await new Promise(resolve=>setTimeout(resolve,0));
+            signal.throwIfAborted();
+            if (zip) {
+              const blob=await episodeBackup(project,signal,progress);
+              signal.throwIfAborted();
+              download(blob,'komaflow-episode.zip');
+            } else {
+              await checkpoints.save(project,'current',signal,progress);
+              dirty=false;
+              clearTimeout(draftTimer);
+            }
+            status.textContent=zip?'ZIP download requested. Check Downloads.':'Saved locally';
+            toast(status.textContent);
+          } catch(e) {
+            if (signal.aborted) status.textContent='Save cancelled.';
+            else {
+              status.textContent=e.message+' Download a JSON backup in Export.';
+              throw Error(status.textContent);
+            }
+          } finally {
+            dialog.close();
+            dialog.oncancel=byId('cancelRender').onclick=null;
+            byId('cancelRender').textContent='Cancel export';
+          }
+        });
+      }
+      byId('saveBtn').onclick=()=>saveTask(false);
       function download(blob,name) {
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
@@ -1392,16 +1495,11 @@
         } catch (e) { failure('Backup failed',e); }
       };
 
-      byId('exportZipBtn').onclick=()=>busy('ZIP backup failed',async()=>{
-        const blob=await episodeBackup(project);
-        download(blob,'komaflow-episode.zip');
-        toast('ZIP download requested');
-      });
-
+      byId('exportZipBtn').onclick=()=>saveTask(true);
       let probeId=0;
       async function detectExport() {
         const id=++probeId;
-        byId('fastVideo').disabled=true;
+        byId('fast2Video').disabled=byId('fastVideo').disabled=true;
         const size=byId('fastSize');
         const scale=Number(size.value)/720;
         for (const option of size.options) {
@@ -1411,13 +1509,22 @@
         const config=typeof FastExport==='undefined' ? null :
           await FastExport.probe(canvas.width*scale,canvas.height*scale,Number(byId('fastFps').value),studio.hasAudio());
         if (id!==probeId) return;
-        byId('fastSupport').textContent=config ? config.label :
-          'Fast Export unavailable with these settings. Try 720p at 30 fps or record in real time.';
+        byId('fastSupport').textContent=config ? config.label+' · '+(config.video.hardwareAcceleration==='prefer-hardware'?'Hardware requested':'Browser selects encoder')+
+          ' · Recommended '+(typeof RenderPlan==='undefined'?'Fast Export':'Fast Export 2.0') :
+          'Fast Export unavailable with these settings. Recommended mode is Real-Time Export.';
         byId('fastVideo').disabled=!config;
+        byId('fast2Video').disabled=!config || typeof RenderPlan==='undefined';
         return config;
       }
       byId('fastSize').onchange=byId('fastFps').onchange=detectExport;
-      byId('fastVideo').onclick=()=>busy('Fast export failed',async()=>{
+      byId('clearCache').onclick=()=>{
+        RenderPlan.clear();
+        zipAssets.clear();
+        byId('cacheStatus').textContent='Video cache cleared.';
+      };
+      byId('fastVideo').onclick=()=>runExport(false);
+      byId('fast2Video').onclick=()=>runExport(true);
+      const runExport=optimized=>busy('Fast export failed',async()=>{
         const dialog=byId('renderDialog'), status=byId('exportStatus');
         const controller=new AbortController();
         const cancel=()=>{controller.abort();byId('renderStats').textContent='Cancelling…';};
@@ -1426,22 +1533,33 @@
         status.textContent='';
         byId('renderStats').textContent='Preparing…';
         byId('renderMeter').value=0;
+        byId('renderTitle').textContent=optimized?'Fast Export 2.0':'Fast Export';
         dialog.showModal();
         try {
           if (!project.panels.length || project.panels.some(p=>!p.image)) throw Error('Add all panel images first.');
           const config=await detectExport();
           if (!config) throw Error('No compatible encoder. Use real-time recording.');
           log('offline export',{codec:config.video.codec,acceleration:config.video.hardwareAcceleration,audio:config.audio?.codec});
-          const blob=await FastExport.render({config,scale:canvas.width/config.video.width,project,studio,paint,locate,signal:controller.signal,
-            progress(done,total,elapsed) {
-              const speed=done/elapsed, pct=Math.floor(100*done/total);
+          const blob=await FastExport.render({config,scale:canvas.width/config.video.width,project,studio,paint,locate,captionLines,optimized,signal:controller.signal,
+            progress(done,total,elapsed,stats) {
+              const speed=done/elapsed || 0, pct=Math.floor(100*done/total);
               byId('renderMeter').value=pct;
-              byId('renderStats').textContent=pct+'% · '+done+' / '+total+' frames · '+
-                (done ? speed.toFixed(1)+' fps · ~'+Math.ceil((total-done)/speed)+' s left':'estimating speed…');
+              const cache=stats.hits+' cached frames · '+(stats.cacheBytes/1048576).toFixed(1)+' MiB';
+              byId('renderStats').textContent=stats.stage+' · '+pct+'% · '+done+' / '+total+' frames encoded · '+
+                stats.draws+' drawn · '+stats.reused+' repeated · '+cache+' · '+Math.floor(elapsed)+' s elapsed · '+
+                (done ? speed.toFixed(1)+' fps · '+(speed/config.video.framerate).toFixed(1)+'× · ~'+Math.ceil((total-done)/speed)+' s left':'estimating speed…')+
+                (config.video.hardwareAcceleration==='prefer-hardware'?' · Hardware requested':' · Browser selects encoder');
+              if (done===total) {
+                const ms=n=>Math.round(n)+' ms';
+                byId('renderProfile').textContent='Image decode '+ms(stats.decodeMs)+' · Drawing and frame creation '+
+                  ms(stats.paintMs)+' · Encoder queue wait '+ms(stats.queueMs)+' · Audio mix '+ms(stats.mixMs)+
+                  ' · Video packaging '+ms(stats.muxMs)+'. Timings overlap. Hardware use is controlled by Chrome.';
+              }
+              if (optimized) byId('cacheStatus').textContent=cache+' · '+stats.reused+' redraws avoided';
             }});
           controller.signal.throwIfAborted();
           download(blob,config.mp4?'komaflow.mp4':'komaflow.webm');
-          status.textContent=config.label+' complete. Check Downloads.';
+          status.textContent=config.label+' complete. Check Downloads. '+byId('renderStats').textContent;
         } catch(error) {
           if (controller.signal.aborted) status.textContent='Export cancelled.';
           else {
@@ -1454,7 +1572,7 @@
           paint.buffer=null;
         }
       });
-      async function recordTimeline(status) {
+      async function recordTimeline(status,signal) {
         if (!project.panels.length || project.panels.some(p=>!p.image)) throw Error('Add all panel images first.');
         if (!canvas.captureStream || !window.MediaRecorder) throw Error('Recording unavailable. Open directly in Chrome.');
         status.textContent='Preparing picture and audio…';
@@ -1462,6 +1580,7 @@
         let recorder,stream,interrupt;
         try {
           for (const p of project.panels.slice(0,2)) await getImg(p.image).decode();
+          signal.throwIfAborted();
           drawPanel(0,0);
           stream=canvas.captureStream(30);
           if (mix) stream.addTrack(mix.stream.getAudioTracks()[0]);
@@ -1476,7 +1595,8 @@
           const chunks = [];
           recorder.ondataavailable = e=>{ if (e.data.size) chunks.push(e.data); };
           await new Promise((resolve,reject)=>{
-            let complete=false;
+            let complete=false,draws=0,last=-1;
+            signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
             recorder.onerror=e=>reject(e.error || Error('Video encoder stopped.'));
             recorder.onstop=()=>complete ? resolve() : reject(Error('Recording interrupted.'));
             interrupt=()=>{ if (document.hidden) reject(Error('Tab hidden during recording. Keep KomaFlow visible and retry.')); };
@@ -1494,6 +1614,14 @@
                 if (!image.naturalWidth) throw Error('Artwork fell behind at panel '+(index+1)+'. Try Fast Export or smaller images.');
                 drawPanel(index,part);
                 getImg(project.panels[index+1]?.image);
+                draws++;
+                if (t-last>.2) {
+                  last=t;
+                  const pct=Math.min(100,Math.floor(t/duration*100));
+                  byId('renderMeter').value=pct;
+                  byId('renderStats').textContent=pct+'% · '+draws+' draws · '+Math.floor(t)+' s elapsed · '+
+                    Math.max(0,Math.ceil(duration-t))+' s left · 1× · Browser controls encoding';
+                }
                 if (t>=duration) {
                   complete=true;
                   recorder.stop();
@@ -1521,8 +1649,21 @@
       }
       document.getElementById('exportVideoBtn').onclick = ()=>busy('Video export failed',async ()=>{
         const status = document.getElementById('exportStatus');
-        try { await recordTimeline(status); }
-        catch (e) { status.textContent = 'Export failed — '+e.message; throw e; }
+        const dialog=byId('renderDialog'),controller=new AbortController();
+        byId('renderTitle').textContent='Real-Time Export';
+        byId('renderMeter').value=0;
+        byId('renderStats').textContent='Preparing…';
+        byId('cancelRender').onclick=()=>controller.abort();
+        dialog.oncancel=e=>{e.preventDefault(); controller.abort();};
+        dialog.showModal();
+        try { await recordTimeline(status,controller.signal); }
+        catch (e) {
+          if (controller.signal.aborted) status.textContent='Export cancelled.';
+          else {status.textContent = 'Export failed — '+e.message; throw e;}
+        } finally {
+          dialog.close();
+          dialog.oncancel=byId('cancelRender').onclick=null;
+        }
       });
 
       document.querySelectorAll("nav button").forEach(btn => {
@@ -1550,7 +1691,7 @@
       refresh();
       busy('Restore failed',async ()=>{
         let saved;
-        try { saved = await store(); }
+        try { saved = await checkpoints.load(); }
         catch (e) { failure('Local storage unavailable',Error(e.name+' — use JSON backups.')); }
         if (saved === undefined) {
           try { saved = JSON.parse(localStorage.getItem('komaflow_project')); }

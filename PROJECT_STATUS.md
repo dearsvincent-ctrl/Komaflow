@@ -1,5 +1,13 @@
 # KomaFlow status
 
+## Fast Export 2.0 and saves
+
+Local Pages, audit, audio, panel, append, frame, sync, cache and recovery checks passed. The legacy IDB and stale-tab test initially missed recorder cancellation with a background test tab. Bringing the recording tab to the foreground verified cancellation before any download. The subtitle test initially expected only one invalidated group, but replacing its list removed the existing caption and added a new one in a second group. The corrected two-group check passed.
+
+[Results and limitations](PERFORMANCE.md) include 100, 250, 500 and 1,000-panel runs and the two-panel NEXUS timing project with substitute photographic artwork. The 1,000-panel fixture ran for 500 seconds and exported in 83.00 seconds versus 122.26 seconds previously. First-export picture and sound streams matched the stable version byte-for-byte. All timestamps matched. Partially cached repeats had minor lossy encoding differences beyond the cache boundary. The 24 MiB cache reused 3,216 of 12,000 frames in that case.
+
+Local save, edited save, reload and ZIP recovery matched all fields at all five sizes. The 1,000-panel edit wrote zero media and saved in 79 ms. Previous-save recovery, separate draft recovery, transaction cancellation, caption invalidation and dependent transitions passed. Tests ran on Linux Chromium 156 with touch emulation. The original production ZIP was not used. The newer entry limit is 4,096 with 64 MiB total. Device testing, sustained heat, hardware encoders and native AAC remain open.
+
 ## Fast Export
 
 [Release 3775c93](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50475269078) is live. Hosted Pages, long render, WebM sync, MP4 sync with the AAC test adapter, offline mix, audit, recorder mix, panel and append checks passed sequentially in Linux Chromium. The silent 100-second fixture rendered in 12.17 seconds with 2,400 frames. Five WebM tone onsets were 0.44 ms late. The isolated recorder again returned 6.0 seconds and 121 resampled frames.

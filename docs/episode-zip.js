@@ -17,8 +17,8 @@ async function readEpisodeZip(file) {
   const count = u16(end+10);
   let cursor = u32(end+16);
   const directory = cursor;
-  if (count > 512 || u32(end+4) || u16(end+8) !== count || directory === 0xffffffff)
-    throw Error('Use a single standard ZIP with up to 512 entries, without ZIP64.');
+  if (count > 4096 || u32(end+4) || u16(end+8) !== count || directory === 0xffffffff)
+    throw Error('Use a single standard ZIP with up to 4096 entries, without ZIP64.');
   check(directory + u32(end+12) === end);
   let total = 0;
   const entries = [];
@@ -99,27 +99,19 @@ async function readEpisodeZip(file) {
 
 // Write a portable, uncompressed ZIP. Keep each binary asset once and preserve the
 // original panel reference separately from its archive path for exact restoration.
-async function episodeBackup(project) {
+async function episodeBackup(project,signal=new AbortController().signal,progress=()=>{}) {
   if (!project.panels.length) throw Error('Add a panel before exporting an episode.');
   const encoder=new TextEncoder();
   const entries=new Map();
-  function add(path,blob) {
+  function add(path,src) {
     const id=path.normalize().toLowerCase();
     if (!path || /^(\/|[a-z]:)|[\\\x00-\x1f]/i.test(path) || path.split('/').includes('..') ||
         path.endsWith('/') || /(^|\/)episode\.json$/i.test(path) && id!=='episode.json' ||
         encoder.encode(path).length>65535 || entries.has(id)) throw Error('Invalid or duplicate backup path: '+path);
-    entries.set(id,{path,blob});
-  }
-  function fromURL(src) {
-    const comma=src.indexOf(','),header=src.slice(0,comma),body=src.slice(comma+1);
-    if (!header.endsWith(';base64')) return new Blob([decodeURIComponent(body)]);
-    const raw=atob(body);
-    const bytes=new Uint8Array(raw.length);
-    for (let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i);
-    return new Blob([bytes]);
+    entries.set(id,{path,src});
   }
   const {packageFiles=[],panels,unassigned=[],...meta}=project;
-  for (const file of packageFiles) add(file.path,fromURL(file.data));
+  for (const file of packageFiles) add(file.path,file.data);
   const images=new Map();
   function portable(p) {
     if (!p.image || !/^data:image\/(png|jpeg|webp|gif|avif)[;,]/i.test(p.image)) return p;
@@ -127,7 +119,7 @@ async function episodeBackup(project) {
       const ext=p.image.split(/[;,]/)[0].split('/')[1];
       let n=images.size+1, path;
       do { path='artwork/image-'+n++ +'.'+ext; } while (entries.has(path.toLowerCase()));
-      add(path,fromURL(p.image));
+      add(path,p.image);
       images.set(p.image,path);
     }
     const {assetPath,...rest}=p;
@@ -135,20 +127,15 @@ async function episodeBackup(project) {
   }
   const data={...meta,schemaVersion:'1.1',komaflowBackup:1,panels:panels.map(portable),
     unassigned:unassigned.map(portable)};
-  add('episode.json',new Blob([JSON.stringify(data)]));
+  add('episode.json',encoder.encode(JSON.stringify(data)));
   const local=[],directory=[];
   let offset=0,dirSize=0;
-  if (entries.size>512) throw Error('ZIP exceeds 512 entries. Download JSON instead.');
-  const table=Uint32Array.from({length:256},(_,n)=>{
-    for (let i=0;i<8;i++) n=(n>>>1)^((n&1)?0xedb88320:0);
-    return n;
-  });
-  for (const {path,blob} of entries.values()) {
+  if (entries.size>4096) throw Error('ZIP exceeds 4096 entries. Download JSON instead.');
+  await zipAssets.prepare(entries,signal,progress);
+  for (const {path,blob,crc} of entries.values()) {
     const name=encoder.encode(path);
     const head=new Uint8Array(30),dir=new Uint8Array(46);
     const h=new DataView(head.buffer),d=new DataView(dir.buffer);
-    let crc=0xffffffff;
-    for (const byte of new Uint8Array(await blob.arrayBuffer())) crc=(crc>>>8)^table[(crc^byte)&255];
     h.setUint32(0,0x04034b50,true);
     h.setUint16(4,20,true);
     h.setUint16(6,0x800,true);
