@@ -2,6 +2,8 @@
 
 ## Timing investigation
 
+[Release 3bc57d8](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50719665919) is live. All 17 hosted Chromium checks passed, including the 129-panel data regression, clock simulation, three export paths, cache, checkpoint recovery, panel edits and appends. The 129-panel video comparison and same-origin upgrade ran locally. Native AAC was simulated with an FFmpeg test adapter. The live real-time sample showed cuts 14.96 and 38.40 ms before their tones.
+
 Use Export → Timeline integrity → Pin current timing on an approved episode. Compare before and after appending, reopening or updating. The report never edits the episode. Check [the measurements](TIMING_AUDIT.md) before attributing a preview delay to the file. No blanket correction was applied. The owner can test the same reference on Android with built-in speakers and Bluetooth and compare against an offline export.
 
 ## Fast Export 2.0 and saves

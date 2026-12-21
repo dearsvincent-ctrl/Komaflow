@@ -2,6 +2,8 @@
 
 ## Timeline integrity
 
+[Release 3bc57d8](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50719665919) is live. All 17 hosted Chromium checks passed, including the 129-panel data regression, clock simulation, three export paths, cache, checkpoint recovery, panel edits and appends. The 129-panel video comparison and same-origin upgrade ran locally. Native AAC was simulated with an FFmpeg test adapter. The live real-time sample showed cuts 14.96 and 38.40 ms before their tones.
+
 [Audit and measured findings](TIMING_AUDIT.md). The 129-panel fractional fixture retained all original timing across repeated local and ZIP saves, appends and a same-origin update from aa7f383. Both offline modes produced identical VP8 and Opus streams with 128 correct cuts and onset error at most one 48 kHz sample. The revised preview followed a simulated output delay. Real-time capture still showed variable offsets. Physical Android production behavior remains unverified.
 
 ## Fast Export 2.0 and saves
