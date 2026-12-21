@@ -224,7 +224,7 @@
               <input id="editTitle" type="text" />
             </label>
             <label class="field" style="width:96px;">Seconds
-              <input id="editDuration" type="number" min="0.5" max="60" step="0.5" />
+              <input id="editDuration" type="number" min="0" step="any" inputmode="decimal" />
             </label>
           </div>
           <label class="field">Narration / Notes
@@ -435,6 +435,15 @@
         </div>
 
         <div class="card">
+          <h3>Timeline integrity</h3>
+          <p id="timingSource"></p>
+          <div class="row">
+            <button class="btn" id="pinTiming">Pin current timing</button>
+            <button class="btn" id="checkTiming">Compare timing</button>
+          </div>
+          <pre id="timingReport" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:15rem;overflow:auto;font-size:13px"></pre>
+        </div>
+        <div class="card">
           <h3>Export Video</h3>
           <p id="fastSupport" role="status">Checking encoders…</p>
           <div class="row">
@@ -449,7 +458,7 @@
           <button class="btn" id="fastVideo" disabled>Fast Export</button>
           <p>Renders without playback. Keep this tab open. The final panel sets the end of the mix.</p>
           <button class="btn" id="exportVideoBtn" type="button">Real-Time Export</button>
-          <p>Fallback · Preview size at up to 30 fps. Keep Chrome in the foreground.</p>
+          <p>Fallback · Preview size at up to 30 fps. Browser capture timing can vary. Use Fast Export for precise cuts. Keep Chrome in the foreground.</p>
           <p id="exportStatus"></p>
           <details><summary>Last export diagnostics</summary>
             <p id="renderProfile">Run Fast Export to measure this device.</p>
@@ -492,6 +501,7 @@
   </dialog>
   <script src="./vendor/mp4-muxer.js"></script>
   <script src="./vendor/webm-muxer.js"></script>
+  <script src="./timeline.js"></script>
   <script src="./render-plan.js"></script>
   <script src="./fast-export.js"></script>
   <script src="./panel-order.js"></script>
@@ -610,6 +620,7 @@
         return src;
       }
       function refresh() {
+        studio.rebuild();
         if (typeof RenderPlan!=='undefined') RenderPlan.releaseOld(project);
         captionSource=null;
         if (byId('autoDraft').checked) draftSoon();
@@ -636,8 +647,10 @@
         if (p.bubbles != null && (!Array.isArray(p.bubbles) || p.bubbles.some(b=>!b || typeof b !== 'object'))) {
           throw Error('Invalid bubbles in panel ' + (i+1));
         }
-        return {...p, id:p.id || 'panel_'+(i+1), order:p.order ?? i+1, title:String(p.title || 'Panel '+(i+1)),
-          durationSec:Math.max(.5,Math.min(60,number(p.durationSec,3.5))),
+        const durationSec=p.durationSec==null ? 3.5 : Number(p.durationSec);
+        if (!Number.isFinite(durationSec) || durationSec<=0) throw Error('Invalid duration in panel '+(i+1)+'. Enter positive seconds.');
+        return {...p, id:p.id ?? 'panel_'+(i+1), order:p.order ?? i+1, title:String(p.title || 'Panel '+(i+1)),
+          durationSec,
           camera:{...p.camera,start:point(p.camera?.start,1),end:point(p.camera?.end,1.08)},
           bubbles:p.bubbles || [], fx:p.fx || 'none',
           narration:p.narration ?? ''};
@@ -725,7 +738,7 @@
         });
         ctx.restore();
       }
-      function paint(ctx,index,part,image) {
+      function paint(ctx,index,part,image,time) {
         const p=project.panels[index];
         paintPanel(ctx,index,part,image(index));
         if (!p) return;
@@ -752,7 +765,7 @@
           }
           ctx.restore();
         }
-        subtitles(ctx,studio.panelStart(index)+seconds);
+        subtitles(ctx,time??(studio.panelStart(index)+seconds));
       }
       function drawPanel(index,progress) {
         paint(ctx,index,progress,i=>getImg(project.panels[i]?.image));
@@ -908,7 +921,16 @@
       function bindEditor() {
         const up = (fn) => () => { const p = project.panels[currentIndex]; if (!p) return; stopPlay(); fn(p); position=studio.panelStart(currentIndex)+p.durationSec*Number(scrub.value)/100; drawPanel(currentIndex, scrub.value/100); renderPanels(); };
         document.getElementById("editTitle").oninput = up(p => p.title = document.getElementById("editTitle").value);
-        document.getElementById("editDuration").oninput = up(p => p.durationSec = Math.min(60,Math.max(0.5, parseFloat(document.getElementById("editDuration").value) || 3)));
+        const duration=byId('editDuration');
+        duration.onchange=up(p=>{
+          const value=duration.valueAsNumber;
+          if (!(value>0 && Number.isFinite(value))) {
+            duration.value=p.durationSec;
+            return toast('Enter positive seconds. Previous duration kept.');
+          }
+          p.durationSec=value;
+          studio.rebuild();
+        });
         document.getElementById("editNarration").oninput = up(p => {
           const text = document.getElementById("editNarration").value;
           if (!Array.isArray(p.narration)) { p.narration = text; return; }
@@ -1195,7 +1217,7 @@
           next.audio=structuredClone(project.audio);
           for (const c of next.audio.clips) {
             if (c.panelId!=null && !panels.some(p=>p.id===c.panelId)) {
-              c.startSec+=studio.panelStart(project.panels.findIndex(p=>p.id===c.panelId));
+              c.startSec=EpisodeTime.add(studio.panelStart(project.panels.findIndex(p=>p.id===c.panelId)),c.startSec);
               c.panelId=null;
             }
           }
@@ -1232,11 +1254,20 @@
           return;
         }
         studio.validate(next);
-        project = next;
+        const previous=project, previousIndex=currentIndex;
+        try {
+          project=next;
+          await studio.reset();
+          currentIndex=0;
+          refresh();
+        } catch (error) {
+          project=previous;
+          currentIndex=previousIndex;
+          await studio.reset();
+          refresh();
+          throw error;
+        }
         ordering.reset();
-        await studio.reset();
-        currentIndex = 0;
-        refresh();
         showAssignments();
         log(restore?'restore':'manifest',{slots:incoming.length,missing,unassigned:unassigned.length});
         report(restore ? 'Restored '+panels.length+' panels' :
@@ -1329,23 +1360,22 @@
         studio.tick(position,true);
       };
 
-      function locate(t) {
-        let left=t, i=0;
-        while (i<project.panels.length-1 && left+1e-9>=project.panels[i].durationSec) {
-          left-=project.panels[i++].durationSec;
-        }
-        return [i,Math.min(1,Math.max(0,left/(project.panels[i]?.durationSec||1)))];
-      }
+      function locate(t) { return studio.timeline().locate(t); }
       function displayTime(t) {
         position=Math.min(t,studio.length());
         const [i,progress]=locate(position);
         if (i!==currentIndex) {
+          const cards=byId('panelGrid').children;
+          cards[currentIndex]?.classList.remove('active');
           currentIndex=i;
-          renderPanels();
+          cards[i]?.classList.add('active');
+          ordering.controls();
+          statusBadge.textContent=(i+1)+' / '+project.panels.length;
           syncEditor(false);
         }
         scrub.value=progress*100;
-        drawPanel(i,progress);
+        paint(ctx,i,progress,id=>getImg(project.panels[id]?.image),position);
+        if (playing) getImg(project.panels[i+1]?.image);
         studio.tick(position,true);
       }
       function seekEpisode(t) {
@@ -1369,13 +1399,18 @@
       async function play() {
         if (playing) return stopPlay();
         if (!project.panels.length) return toast('Add panels first');
-        if (position>=studio.length()-.00001) displayTime(0);
+        if (position>=studio.length()) displayTime(0);
         const token=++generation;
         const from=position;
         playing=true;
         byId('playBtn').textContent='Pause';
         try {
+          const [index]=locate(from);
           const prepared=await studio.prepare(from);
+          // Start the master clock only after the first visible image is ready.
+          const img=getImg(project.panels[index]?.image);
+          if (img && !img.naturalWidth) await img.decode().catch(()=>{});
+          getImg(project.panels[index+1]?.image);
           if (token!==generation) { prepared?.close(); return; }
           session=prepared;
           session?.begin();
@@ -1612,7 +1647,7 @@
                 const [index,part]=locate(t);
                 const image=getImg(project.panels[index].image);
                 if (!image.naturalWidth) throw Error('Artwork fell behind at panel '+(index+1)+'. Try Fast Export or smaller images.');
-                drawPanel(index,part);
+                paint(ctx,index,part,id=>getImg(project.panels[id]?.image),t);
                 getImg(project.panels[index+1]?.image);
                 draws++;
                 if (t-last>.2) {
@@ -1688,6 +1723,7 @@
       const ordering=createPanelOrder({project:()=>project,current:()=>currentIndex,
         select:i=>{currentIndex=i;},stop:stopPlay,refresh,toast,picker,readImage,makePanel,asset});
       bindEditor();
+      bindIntegrity(()=>project);
       refresh();
       busy('Restore failed',async ()=>{
         let saved;

@@ -14,11 +14,13 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
     if (!p.schemaVersion || p.schemaVersion==='1.0') p.schemaVersion='1.1';
     return p.audio ??= defaults();
   }
-  const panelStart = i => project().panels.slice(0,i).reduce((s,p)=>s+p.durationSec,0);
-  const length = () => panelStart(project().panels.length);
-  const base = c => c.panelId == null ? 0 : panelStart(project().panels.findIndex(p=>p.id===c.panelId));
-  const start = c => base(c)+c.startSec;
-  const place = (c,t) => { c.startSec = round(Math.max(0,t-base(c))); };
+  let timeline=EpisodeTime.build([]);
+  const rebuild=()=>{timeline=EpisodeTime.build(project().panels);};
+  const panelStart=i=>timeline.starts[i]??0;
+  const length=()=>timeline.end;
+  const base=c=>c.panelId==null ? 0 : panelStart(timeline.ids.get(c.panelId));
+  const start=c=>EpisodeTime.add(base(c),c.startSec);
+  const place=(c,t)=>{ c.startSec=Math.max(0,EpisodeTime.add(t,-base(c))); };
   let selectedTrack, selectedClip, context, decoder, pixels=46;
   const peaks = new Map(), cache = new Map();
   let cacheSize=0;
@@ -113,13 +115,17 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
             p.audio ??= defaults();
             p.schemaVersion='1.1';
             const t=p.audio.tracks.find(t=>t.kind===role);
+            const offset=Number(cue.offsetSec??0);
+            const at=Number(cue.startSec??0);
+            if (![offset,at].every(n=>Number.isFinite(n)&&n>=0))
+              throw Error('Invalid cue timing on '+panel.id+'. Check startSec and offsetSec.');
             let duration=Number(cue.durationSec);
             try {
               const b=await load(file);
-              duration=duration>0 ? Math.min(duration,b.duration) : b.duration;
+              if (!(duration>0)) duration=b.duration-offset;
             } catch(e) { warnings.add(e.message); }
-            const at=Math.max(0,Number(cue.startSec)||0);
             const c=newClip(t.id,file,at,duration>0 ? duration : Math.max(.01,panel.durationSec-at),panel.id);
+            c.offsetSec=offset;
             c.id='cue-'+p.audio.clips.length;
             p.audio.clips.push(c);
           }
@@ -135,7 +141,9 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
     }
     const p=project();
     const warnings=new Set();
+    const converting=!p.audio;
     await importCues(p,buffer,warnings);
+    if (converting && p.audio) warnings.add('Legacy audio cues opened as panel-relative clips. Save explicitly to keep this arrangement.');
     for (const file of new Set(p.audio?.clips.map(c=>c.file))) {
       if (!peaks.has(file)) try { await buffer(file); } catch(e) { warnings.add(e.message); }
     }
@@ -228,7 +236,19 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
     }
     let origin, timer, closed=false, error;
     const curve=block?.curve || duckCurve(all,a);
-    const now=()=>from+Math.max(0,ctx.currentTime-origin);
+    // Scheduling and recorder capture use graph time. The preview follows the
+    // sample estimated to be reaching the device, which can be several buffers behind.
+    const graphNow=()=>from+Math.max(0,ctx.currentTime-origin);
+    let last=from;
+    function now() {
+      if (record || block) return graphNow();
+      const stamp=ctx.getOutputTimestamp?.();
+      const audible=stamp?.performanceTime>0 ?
+        stamp.contextTime+(performance.now()-stamp.performanceTime)/1000 :
+        ctx.currentTime-(ctx.outputLatency||0)-(ctx.baseLatency||0);
+      last=Math.max(last,Math.min(graphNow(),from+audible-origin));
+      return last;
+    }
     function schedule({c,t},entry) {
       const source=ctx.createBufferSource(), gain=ctx.createGain();
       source.buffer=entry.pcm;
@@ -252,11 +272,11 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
     let index=0;
     async function pump() {
       try {
-        while (!closed && index<jobs.length && jobs[index].t<=now()+horizon) {
+        while (!closed && index<jobs.length && jobs[index].t<=graphNow()+horizon) {
           const job=jobs[index++];
           const entry=await acquire(job.c.file);
           if (closed) return;
-          if (now()>job.t+.04) throw Error('Audio decoding fell behind. Shorten the source files and retry.');
+          if (graphNow()>job.t+.04) throw Error('Audio decoding fell behind. Shorten the source files and retry.');
           schedule(job,entry);
         }
         if (!closed && index<jobs.length) timer=setTimeout(pump,250);
@@ -345,19 +365,20 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
       const bed=el.parentElement, lane=bed.parentElement;
       const box=$('timeline'), scroll=box.scrollLeft, top=box.scrollTop;
       const original=start(c), x=e.clientX, y=e.clientY;
-      let at=original, dest=c.trackId;
+      let at=original, dest=c.trackId, horizontal=false;
       el.setPointerCapture(e.pointerId);
       lane.classList.add('dragging');
       el.classList.add('moving');
       el.onpointermove=ev=>{
         const rect=box.getBoundingClientRect();
-        if (ev.clientX>rect.right-20) box.scrollLeft+=10;
-        if (ev.clientX<rect.left+116) box.scrollLeft-=10;
+        if (Math.abs(ev.clientX-x)>=4) horizontal=true;
+        if (horizontal && ev.clientX>rect.right-20) box.scrollLeft+=10;
+        if (horizontal && ev.clientX<rect.left+116) box.scrollLeft-=10;
         if (ev.clientY<rect.top+55) box.scrollTop-=8;
         if (ev.clientY>rect.bottom-14) box.scrollTop+=8;
         const dx=ev.clientX-x+box.scrollLeft-scroll;
         const dy=ev.clientY-y+box.scrollTop-top;
-        at=Math.max(base(c),Math.abs(dx)<4 ? original : snapped(original+dx/pixels,c));
+        at=Math.max(base(c),!horizontal || Math.abs(dx)<4 ? original : snapped(original+dx/pixels,c));
         for (const other of document.querySelectorAll('.lane[data-track]')) {
           const r=other.getBoundingClientRect();
           if (ev.clientY>=r.top && ev.clientY<r.bottom) dest=other.dataset.track;
@@ -366,7 +387,8 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
         $('audioTime').value=round(at);
       };
       el.onpointerup=()=>{
-        place(c,at); c.trackId=dest;
+        if (at!==original) place(c,at);
+        c.trackId=dest;
         requestAnimationFrame(()=>{ if (project().audio?.clips.includes(c)) select(c); });
       };
       el.onpointercancel=render;
@@ -399,7 +421,7 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
       options('anchor',[['','Absolute'],...panels.map((p,i)=>[String(i+1),'Panel '+(i+1)])],
         c.panelId==null ? '' : String(1+panels.findIndex(p=>p.id===c.panelId)));
       for (const [id,n] of Object.entries({clipStart:start(c),clipVolume:c.volume*100,
-        trimIn:c.offsetSec,trimOut:c.offsetSec+c.durationSec,fadeIn:c.fadeIn,fadeOut:c.fadeOut})) $(id).value=round(n);
+        trimIn:c.offsetSec,trimOut:c.offsetSec+c.durationSec,fadeIn:c.fadeIn,fadeOut:c.fadeOut})) $(id).value=id==='clipVolume'?round(n):n;
       const peak=peaks.get(c.file);
       $('clipDetails').textContent=(peak?'Source '+round(peak.duration)+'s':'Audio unavailable · replace file')+
         ' · Ends at '+round(start(c)+c.durationSec)+'s'+(start(c)+c.durationSec>length()+.001?' · Extends past episode end':'');
@@ -521,7 +543,12 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
   $('anchor').onchange=e=>{
     stop();
     const c=clip(),t=start(c);
-    c.panelId=e.target.value ? project().panels[Number(e.target.value)-1].id : null;
+    const i=Number(e.target.value)-1;
+    if (i>=0 && panelStart(i)>t && !confirm('This panel starts after the clip. Move audio from '+t+' s to '+panelStart(i)+' s?')) {
+      render();
+      return;
+    }
+    c.panelId=i>=0 ? project().panels[i].id : null;
     place(c,t);render();
   };
   $('splitClip').onclick=()=>{
@@ -557,6 +584,7 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
     if (!p) return toast('Anchor narration to a panel first.');
     const voices=mix().tracks.filter(t=>t.kind==='narration');
     const end=Math.max(...mix().clips.filter(v=>v.panelId===p.id && voices.some(t=>t.id===v.trackId)).map(v=>v.startSec+v.durationSec));
+    if (!Number.isFinite(end)) return toast('No narration is anchored here.');
     const duration=Math.max(.5,Math.ceil(end*1000)/1000);
     if (duration>60) return toast('Narration exceeds the 60 second panel limit.');
     if (confirm('Change '+p.title+' from '+p.durationSec+'s to '+duration+'s? This replaces its current timing.')) {
@@ -571,7 +599,7 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
       const c=newClip(t.id,path,at,duration);
       mix().clips.push(c);
       first ??= c;
-      at+=duration;
+      at=EpisodeTime.add(at,duration);
     }
     if (first) select(first);
   }
@@ -626,5 +654,5 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
       } finally { session.close(); }
     };
   }
-  return {prepare,offlineMix,hasAudio:()=>active().length>0,validate,importCues,reset,render,tick,detach,panelStart,length};
+  return {rebuild,timeline:()=>timeline,prepare,offlineMix,hasAudio:()=>active().length>0,validate,importCues,reset,render,tick,detach,panelStart,length};
 }

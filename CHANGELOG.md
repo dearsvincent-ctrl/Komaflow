@@ -1,5 +1,11 @@
 # Change history
 
+## Timeline integrity and preview synchronization
+
+- Removed implicit duration limits on import, the temporary blank-field reset and millisecond placement on clip selection.
+- Unified timeline indexing and frame boundaries, preserved explicit legacy cue offsets, and synchronized preview with estimated audio output.
+- Added a local timing reference and read-only comparison, plus 129-panel, migration, clock and encoded timing tests. See [audit results](TIMING_AUDIT.md).
+
 ## Fast Export 2.0 and project checkpoints
 
 - Added a third export path, per-device diagnostics, frame reuse and bounded keyframe group caching. Kept the earlier renderer and real-time recorder selectable. Added recorder cancellation and progress.

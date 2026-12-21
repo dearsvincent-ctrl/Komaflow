@@ -14,17 +14,14 @@ const RenderPlan=(()=>{
     if (groups.has(i)) bytes-=groups.get(i).size;
     groups.delete(i);
   }
-  function create(project,video,total,locate,captionLines,features={}) {
+  function create(project,video,total,{locate,starts},captionLines,features={}) {
     const fps=video.framerate, span=fps*2;
     const key=JSON.stringify(video);
     if (owner!==project || format!==key) clear();
     owner=project;
     format=key;
-    const starts=[],visuals=[];
-    let at=0;
+    const visuals=[];
     for (const p of project.panels) {
-      starts.push(at);
-      at+=p.durationSec;
       const camera=p.camera||{}, fx=p.fx;
       const moving=['zoom','x','y'].some(k=>camera.start?.[k]!==camera.end?.[k]) ||
         !!(fx?.shake || fx==='shake' || fx?.flash || fx==='flash');
@@ -45,7 +42,7 @@ const RenderPlan=(()=>{
         const blend=p.transition?.durationSec>sec && p.transition.type!=='cut';
         refs.set(index,visual);
         if (index && blend) refs.set(index-1,visuals[index-1]);
-        const caption=JSON.stringify(captionLines(starts[index]+sec));
+        const caption=JSON.stringify(captionLines(i/fps));
         captions.push(caption);
         const dynamic=features.noReuse || !visual.stable || visual.moving || blend;
         const visible=dynamic ? null : JSON.stringify([index,caption,p.bubbles.map(b=>

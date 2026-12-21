@@ -48,8 +48,8 @@ const FastExport=(()=>{
   async function run({config,scale,studio,project,paint,locate,signal,progress,captionLines,optimized,features={}}) {
     const {video,audio,mp4,lib}=config;
     const {width,height,framerate:fps}=video;
-    const duration=studio.length(), total=Math.ceil(duration*fps-1e-7);
-    const plan=optimized && RenderPlan.create(project,video,total,locate,captionLines,features);
+    const duration=studio.length(), total=studio.timeline().frames(fps);
+    const plan=optimized && RenderPlan.create(project,video,total,studio.timeline(),captionLines,features);
     const stats={decodeMs:0,paintMs:0,mixMs:0,queueMs:0,muxMs:0,draws:0,reused:0,hits:0,stage:'Rendering'};
     const mix=studio.offlineMix();
     const sink=output(lib);
@@ -239,7 +239,7 @@ const FastExport=(()=>{
         await ready(v);
         const beforePaint=performance.now();
         if (visible===null || visible!==lastVisible) {
-          paint(ctx,index,part,id=>pictures.get(id));
+          paint(ctx,index,part,id=>pictures.get(id),i/fps);
           stats.draws++;
         } else stats.reused++;
         lastVisible=visible;

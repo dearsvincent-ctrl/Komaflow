@@ -1,5 +1,9 @@
 # KomaFlow status
 
+## Timeline integrity
+
+[Audit and measured findings](TIMING_AUDIT.md). The 129-panel fractional fixture retained all original timing across repeated local and ZIP saves, appends and a same-origin update from aa7f383. Both offline modes produced identical VP8 and Opus streams with 128 correct cuts and onset error at most one 48 kHz sample. The revised preview followed a simulated output delay. Real-time capture still showed variable offsets. Physical Android production behavior remains unverified.
+
 ## Fast Export 2.0 and saves
 
 [Release eebc162](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50698931093) is live. Hosted Chromium checks passed for all three export paths, timed overlays, sync, multitrack mix, cache invalidation, cancellation, legacy saves, stale-tab protection, recovery, panel ordering, ZIP append and Pages. MP4 audio tests substituted FFmpeg for AAC. Scale and graphics benchmarks ran locally. Physical Android remains pending.

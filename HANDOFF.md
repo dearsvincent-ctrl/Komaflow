@@ -1,5 +1,9 @@
 # KomaFlow handoff
 
+## Timing investigation
+
+Use Export → Timeline integrity → Pin current timing on an approved episode. Compare before and after appending, reopening or updating. The report never edits the episode. Check [the measurements](TIMING_AUDIT.md) before attributing a preview delay to the file. No blanket correction was applied. The owner can test the same reference on Android with built-in speakers and Bluetooth and compare against an offline export.
+
 ## Fast Export 2.0 and saves
 
 [Release eebc162](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50698931093) is live. Hosted Chromium checks passed for all three export paths, timed overlays, sync, multitrack mix, cache invalidation, cancellation, legacy saves, stale-tab protection, recovery, panel ordering, ZIP append and Pages. MP4 audio tests substituted FFmpeg for AAC. Scale and graphics benchmarks ran locally. Physical Android remains pending.

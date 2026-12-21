@@ -1,5 +1,9 @@
 # Approved priorities
 
+## Timing reliability
+
+Keep save and append invariants under automated test. Compare the pinned timing on physical Android across an actual production session. Check speaker and Bluetooth latency and compare the offline movie with the preview. Keep real-time recording as a compatibility path.
+
 ## Fast Export 2.0 and saves
 
 The optimized renderer, incrementally saved media, draft recovery and ZIP reuse are implemented. The performance target of 10–20× on capable Android devices is still open. Measure sustained device performance and native AAC before claiming a production speed. Validate memory on high-entropy art and large source audio. Only adopt a GPU painter if it matches existing pixels and improves whole exports. Review larger portable archives separately from entry-count scaling.

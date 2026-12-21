@@ -252,7 +252,7 @@ async function appendEpisode(current,incoming,studio,pathKey) {
     for (const clip of source.audio.clips) {
       clip.file=prefix(clip.file);
       if (clip.panelId!=null) clip.panelId=panelIDs.get(clip.panelId);
-      else clip.startSec+=offset;
+      else clip.startSec=EpisodeTime.add(offset,clip.startSec);
     }
   } else await studio.importCues(source);
   if (source.audio) {
