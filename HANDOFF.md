@@ -1,5 +1,11 @@
 # KomaFlow handoff
 
+## Recovery first
+
+Read [RECOVERY.md](RECOVERY.md) before touching the live production session. Preserve any open unsaved work, check Export → Inspect recovery history for versions around 209 panels and 12 minutes, and verify a complete ZIP or all parts separately. The older production loss cannot be attributed conclusively or reversed without surviving data. Never ask for production art for the synthetic tests.
+
+Source rollback point 2103851 predates native media records. Do not write to new checkpoints with that client. Remaining device work covers Android provider downloads, restoration on a second profile, local quota, playback of long narration and memory pressure. File picker and full browser restart evidence are separated in PROJECT_STATUS.md.
+
 ## Timing investigation
 
 [Release 3bc57d8](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50719665919) is live. All 17 hosted Chromium checks passed, including the 129-panel data regression, clock simulation, three export paths, cache, checkpoint recovery, panel edits and appends. The 129-panel video comparison and same-origin upgrade ran locally. Native AAC was simulated with an FFmpeg test adapter. The live real-time sample showed cuts 14.96 and 38.40 ms before their tones.
@@ -10,7 +16,7 @@ Use Export → Timeline integrity → Pin current timing on an approved episode.
 
 [Release eebc162](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50698931093) is live. Hosted Chromium checks passed for all three export paths, timed overlays, sync, multitrack mix, cache invalidation, cancellation, legacy saves, stale-tab protection, recovery, panel ordering, ZIP append and Pages. MP4 audio tests substituted FFmpeg for AAC. Scale and graphics benchmarks ran locally. Physical Android remains pending.
 
-Read [performance and rollback](PERFORMANCE.md). Select Export → Fast Export 2.0. A repeat can reuse compressed video groups within the current tab. An audio or metadata edit still remixes sound. Draft autosave is opt-in per session and separate from manual Save. Previous save and Recover draft are in Export. Back up as JSON before any downgrade.
+Read [performance and rollback](PERFORMANCE.md). Select Export → Fast Export 2.0. A repeat can reuse compressed video groups within the current tab. An audio or metadata edit still remixes sound. Draft autosave is now persistent and separate from manual Save. Previous save and Recover draft are in Export. Read RECOVERY.md before any downgrade.
 
 Physical Android testing remains with the owner. Record device model, Chrome version, resolution, renderer, frame rate, codec label, first and repeat times, heat and end-of-episode sync. Keep private production files local. The test machine had software graphics. Native AAC and the proposed 20-minute target are unverified.
 
@@ -52,7 +58,7 @@ The NEXUS importer is live at revision 9bf8c12. Both hosted test suites passed. 
 
 ## Next device checks
 
-Check picker behavior on a physical Android phone and record the Android version, Chrome build, selected provider and error messages. Use Export → Download JSON to move projects between origins. Browser storage does not follow the project from a local HTML file to HTTPS.
+Check picker behavior on a physical Android phone and record the Android version, Chrome build, selected provider and error messages. Use Export → Episode ZIP to move projects between origins. Browser storage does not follow the project from a local HTML file to HTTPS.
 
 ## For the planner
 

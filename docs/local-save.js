@@ -4,7 +4,18 @@ function localSaves(open) {
   let revision, known=new Map(), writing=null;
   const key='checkpoints-v2';
   const nextID=()=>crypto.randomUUID?.() || crypto.getRandomValues(new Uint32Array(4)).join('-');
-  const refs=state=>new Set(['current','previous','draft'].flatMap(k=>state[k]?.ids||[]));
+  const versions=state=>[state.current,state.previous,state.draft,...state.history||[]].filter(Boolean);
+  const refs=state=>new Set(versions(state).flatMap(s=>s.ids));
+  function describe(p) {
+    return {count:p.panels.length,duration:EpisodeTime.build(p.panels).end,clips:p.audio?.clips?.length||0,
+      title:p.title,first:p.panels[0]?.title,last:p.panels.at(-1)?.title};
+  }
+  function summaries(state) {
+    return ['current','previous','draft',...(state.history||[]).map(s=>s.id)].flatMap(slot=>{
+      const s=state[slot]||state.history?.find(v=>v.id===slot);
+      return s?[{slot,kind:s.kind||slot,date:s.date,...(s.info||describe(JSON.parse(s.body)))}]:[];
+    }).sort((a,b)=>(b.date||0)-(a.date||0));
+  }
 
   async function load(slot='current') {
     if (writing) await writing;
@@ -20,9 +31,18 @@ function localSaves(open) {
           return tx.abort();
         }
         revision=state.revision;
-        const saved=state[slot];
+        if (slot==='hasDraft') {result=!!state.draft;return;}
+        if (slot==='list') {
+          result=summaries(state);
+          const legacy=store.get('current');
+          legacy.onsuccess=()=>{
+            if (legacy.result?.panels) result.push({slot:'legacy',kind:'legacy',...describe(legacy.result)});
+          };
+          return;
+        }
+        const saved=state[slot]||state.history?.find(v=>v.id===slot);
         if (!saved) {
-          if (slot==='current' || slot==='previous' && state.current?.legacyPrior) {
+          if (slot==='current' || slot==='legacy' || slot==='previous' && state.current?.legacyPrior) {
             const legacy=store.get('current');
             legacy.onsuccess=()=>{result=legacy.result;};
           }
@@ -30,11 +50,16 @@ function localSaves(open) {
         }
         const blocks=new Map();
         result=()=>{
+          const urls=new Map();
           return JSON.parse(saved.body,(_,value)=>{
             if (typeof value!=='string' || !value.startsWith('\0')) return value;
             if (value[1]==='!') return value.slice(2);
             const [id,i]=value.slice(1).split('/');
-            const src=blocks.get(id)?.[i];
+            let src=blocks.get(id)?.[i];
+            if (src instanceof Blob) {
+              if (!urls.has(value)) urls.set(value,MediaStore.link(src));
+              src=urls.get(value);
+            }
             if (typeof src!=='string') throw Error('A saved asset is missing. Restore the previous save or ZIP.');
             known.set(src,value);
             return src;
@@ -61,7 +86,8 @@ function localSaves(open) {
     const body=JSON.stringify(project,(_,value)=>{
       if (typeof value!=='string') return value;
       if (value.startsWith('\0')) return '\0!'+value;
-      if (!value.startsWith('data:')) return value;
+      const blob=MediaStore.get(value);
+      if (!blob && !value.startsWith('data:')) return value;
       let ref=known.get(value)||incoming.get(value);
       if (!ref) {
         if (!list || list.length>=64 || size+value.length>512*1024) {
@@ -71,14 +97,14 @@ function localSaves(open) {
           size=0;
         }
         ref='\0'+id+'/'+list.length;
-        list.push(value);
+        list.push(blob||value);
         size+=value.length;
         incoming.set(value,ref);
       }
       ids.add(ref.slice(1,ref.indexOf('/')));
       return ref;
     });
-    const snapshot={body,ids:[...ids]};
+    const snapshot={body,ids:[...ids],kind:slot,date:Date.now(),id:nextID(),info:describe(project)};
     const db=await open();
     return new Promise((resolve,reject)=>{
       const tx=db.transaction('projects','readwrite'),store=tx.objectStore('projects');
@@ -91,7 +117,7 @@ function localSaves(open) {
         finish();
         revision=version;
         for (const [src,id] of incoming) known.set(src,id);
-        for (const [src,id] of known) if (!ids.has(id.slice(1,id.indexOf('/')))) known.delete(src);
+        for (const [src,id] of known) if (!(remaining||ids).has(id.slice(1,id.indexOf('/'))) || src.startsWith('blob:') && !MediaStore.get(src)) known.delete(src);
         console.info('[KomaFlow] profile',JSON.stringify({slot,newAssets:incoming.size,blocks:snapshot.ids.length,writeMs:performance.now()-start}));
         resolve();
       };
@@ -104,13 +130,31 @@ function localSaves(open) {
           return abort();
         }
         const old=refs(state);
+        const history=state.history??=[];
+        function retain(saved,kind) {
+          if (saved && saved.body!==body) history.unshift({kind,id:nextID(),...saved});
+        }
+        if (slot==='draft' && (state.draft||state.current)?.body===body) {
+          version=state.revision;
+          return;
+        }
+        if (slot==='safety') {
+          if (!history.some(s=>s.kind==='safety' && s.body===body)) history.unshift(snapshot);
+        } else if (slot==='draft') retain(state.draft,'draft');
         if (slot==='current') {
           const same=state.current?.body===body;
           snapshot.legacyPrior=!state.current || (same && state.current.legacyPrior);
-          if (!same) state.previous=state.current;
+          if (!same) {
+            retain(state.previous,'previous');
+            state.previous=state.current;
+          }
+          retain(state.draft,'draft');
           delete state.draft;
         }
-        state[slot]=snapshot;
+        if (slot!=='safety') state[slot]=snapshot;
+        // A burst of edits must never evict a pre-restore or manual checkpoint.
+        const limits={draft:10,safety:5,current:5,previous:5};
+        state.history=history.filter(s=>limits[s.kind]-- > 0);
         state.revision=version=nextID();
         remaining=refs(state);
         for (const id of old) if (!remaining.has(id)) store.delete('asset/'+id);
@@ -124,5 +168,5 @@ function localSaves(open) {
     writing=commit(project,slot,signal,progress);
     try {await writing;} finally {writing=null;}
   }
-  return {save,load};
+  return {save,load,describe,hasDraft:()=>load('hasDraft')};
 }

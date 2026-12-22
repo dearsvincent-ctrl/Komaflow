@@ -15,7 +15,7 @@ NEXUS_EP001/
   subtitles/episode.vtt
 ```
 
-Use standard ZIP Store or Deflate, up to 4,096 entries including folders, 64 MiB compressed and 64 MiB combined unpacked. Avoid encryption, ZIP64, absolute paths, duplicate names and parent traversal. Use PNG, JPEG or WebP artwork. Optimize images for phone memory. Do not embed base64 in the source manifest when packaging separate files.
+Use single-disk ZIP Store or Deflate. ZIP64 sizes and offsets are supported. Allow up to 100,000 entries including folders, a 32 MiB central directory and a 32 MiB episode.json. Avoid encryption, absolute paths, duplicate names and parent traversal. Use PNG, JPEG or WebP artwork. Optimize images for phone memory. Do not embed base64 in the source manifest when packaging separate files.
 
 - Set panels[].image to the artwork path, e.g. `panels/panel-01.png`. Include stable id and numeric order, durationSec, camera.start and camera.end with x, y and zoom, optional easing, fx and transition.
 - Preserve narration as cue objects with id, text, startSec and audioFile. For spoken dialogue use audioCues with type, speaker, text, startSec and file. Set audioFile or file to null if there is no recording. Otherwise use a path such as `audio/voice.wav`.
@@ -59,7 +59,7 @@ Keep the 1.0 panel format. Set the top-level schemaVersion to `"1.1"` and add th
 - offsetSec is the first source second to play. durationSec is the audible length and must be positive. The sum must fit in the file. offsetSec, fadeIn and fadeOut default to zero. The two fades cannot total more than the clip duration. Crossfades use overlapping clip times and complementary linear fades.
 - Master, track and clip volumes use linear gains from 0 to 2, default 1. The editor displays percentages. Mute takes precedence over solo. With any solo enabled only soloed, unmuted tracks play. Ducking reduces music to 28% around audible narration or dialogue clips with an 80 ms attack and 300 ms recovery. The master applies soft limiting. Only the visual episode interval is exported.
 - With no audio arrangement, version 1.0 narration[].audioFile and audioCues[].file automatically create panel-anchored clips. Null paths remain text only. Explicit startSec, offsetSec and durationSec are honored. When duration is omitted, the remaining source length is used. Check that the trim fits the recording. A supplied arrangement takes precedence over cue links to avoid double playback. Missing files can be replaced or their tracks muted. An audible, unresolved file stops playback and export with a message.
-- Studio-generated ZIP backups use the reserved komaflowBackup flag, binary artwork entries, package files, structured cues and the current arrangement. Restore through Import → Open / Replace Project. Leave that flag out of externally authored packages. Backups over the ZIP limits require JSON. Save before replacing a project.
+- Studio-generated ZIP backups use the reserved komaflowBackup flag, binary artwork entries, package files, structured cues and the current arrangement. Restore through Import → Open / Replace Project. Leave that flag out of externally authored packages. See [backup and recovery](RECOVERY.md) before replacing a project.
 
 ## On the phone
 
@@ -90,7 +90,11 @@ The current title, canvas settings, global master gain, ducking, existing tracks
 
 The importer allocates unique panel, track and clip IDs, rewrites incoming references and isolates new assets in a distinct folder. Provide unique IDs within each source episode so anchors are unambiguous. Missing artwork remains an empty slot. The importer never fills it from the current project's images. The optional appendedEpisodes history stores the original import boundary and incoming source details. Playback uses the working panels and clips. Source subtitle notes are kept separately, without retiming the current subtitle list.
 
-The existing 64 MiB and 4,096-entry ZIP limits apply to each import and to combined ZIP backups. For larger combined projects, use **Download JSON** and restore through **Load Backup**.
+## Versioned recovery and portable files
+
+Schema 1.0 and 1.1 authoring remain compatible. Tracks and clips optionally specify a boolean `locked`, default false. Author ordinary external episodes with separate media files. Reserve `komaflowBackup`, `backupAssetPath`, `backupRefs`, `backupFiles` and `timelineOnly` for Studio. A Studio archive can include a media reference table to preserve package MIME types, original filenames and embedded manifest assets. Versioned archives still use one episode.json and stored binary files. No total 64 MiB limit applies.
+
+A `.kfpart` starts with ASCII KFP1, a 16-byte random set ID, a little-endian one-based uint32 index and one byte indicating the final part (0 or 1). Concatenate payloads in index order to reconstruct a ZIP. The app validates the set and the resulting ZIP. A timeline-only JSON uses `timelineOnly: 1` and null media payloads. See [restore instructions and limitations](RECOVERY.md).
 
 ## Video rendering
 

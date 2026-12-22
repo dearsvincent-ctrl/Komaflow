@@ -1,5 +1,12 @@
 # Change history
 
+## Project backup and recovery
+
+- Replaced the 64 MiB ZIP ceiling with range reads, incremental CRC, ZIP64, optional direct writes and 32 MiB multipart backup and restore.
+- Added a media-free timeline download and confirmed reapplication, guarded legacy full JSON, and kept binary imports out of large data URLs.
+- Added persistent draft preferences, version inspection, confirmation, atomic pre-restore checkpoints and independent history rotation.
+- Added timeline undo and redo, individual clip and track locking, and generated large-project and upgrade tests.
+
 ## Timeline integrity and preview synchronization
 
 - Removed implicit duration limits on import, the temporary blank-field reset and millisecond placement on clip selection.

@@ -4,6 +4,39 @@ const zipAssets=(()=>{
     for (let i=0;i<8;i++) n=(n>>>1)^((n&1)?0xedb88320:0);
     return n;
   });
+  function update(crc,bytes) {
+    let state=crc|0;
+    for (let j=0;j<bytes.length;j++) state=(state>>>8)^table[(state^bytes[j])&255];
+    return state;
+  }
+  async function checksum(blob,signal) {
+    let crc=-1;
+    if (blob.size<=524288) return update(crc,new Uint8Array(await blob.arrayBuffer()));
+    const reader=blob.stream().getReader();
+    try {
+      for (;;) {
+        signal?.throwIfAborted();
+        const {done,value}=await reader.read();
+        if (done) return crc;
+        crc=update(crc,value);
+      }
+    } finally { await reader.cancel().catch(()=>{}); }
+  }
+  async function legacyBlob(src,signal) {
+    // A pre-upgrade project can contain one enormous data URL. Avoid sending
+    // that string to a worker or allocating an atob copy of the entire file.
+    const comma=src.indexOf(',');
+    if (!src.slice(0,comma).endsWith(';base64')) return;
+    const chunks=[];
+    for (let i=comma+1;i<src.length;i+=524288) {
+      signal.throwIfAborted();
+      const block=src.slice(i,i+524288);
+      if (Uint8Array.fromBase64) chunks.push(new Blob([Uint8Array.fromBase64(block)]));
+      else chunks.push(new Blob([Uint8Array.from(atob(block),c=>c.charCodeAt(0))]));
+      if (chunks.length%16===0) await new Promise(resolve=>setTimeout(resolve,0));
+    }
+    return new Blob(chunks);
+  }
   function pack(src) {
     let bytes;
     if (typeof src==='string') {
@@ -16,9 +49,7 @@ const zipAssets=(()=>{
         for (let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i);
       }
     } else bytes=src;
-    let crc=0xffffffff;
-    for (let i=0;i<bytes.length;i++) crc=(crc>>>8)^table[(crc^bytes[i])&255];
-    return {blob:new Blob([bytes]),crc};
+    return {blob:new Blob([bytes]),crc:update(-1,bytes)};
   }
   if (typeof document==='undefined') {
     self.onmessage=e=>self.postMessage(e.data.map(pack));
@@ -26,18 +57,26 @@ const zipAssets=(()=>{
   }
   const cache=new Map();
   let size=0;
-  async function prepare(entries,signal,progress) {
+  async function prepare(entries,signal,progress,emit) {
     const start=performance.now();
     let worker,hits=0,index=0,total=0;
     const items=[...entries.values()];
     try {
       while (index<items.length) {
         signal.throwIfAborted();
-        const batch=[];
+        const batch=[],first=index;
         let cost=0;
         while (index<items.length && cost<1024*1024 && batch.length<128) {
           const item=items[index++], prior=cache.get(item.src);
-          if (prior) {Object.assign(item,prior);hits++;total+=prior.blob.size;}
+          let native=MediaStore.get(item.src);
+          if (typeof item.src==='string' && item.src.length>2*1048576)
+            native=await legacyBlob(item.src,signal);
+          if (native) {
+            item.blob=native;
+            item.crc=await checksum(native,signal);
+            cost+=native.size;
+            total+=native.size;
+          } else if (prior) {Object.assign(item,prior);hits++;total+=prior.blob.size;}
           else {batch.push(item);cost+=item.src.length;}
         }
         if (batch.length) {
@@ -71,7 +110,10 @@ const zipAssets=(()=>{
             }
           });
         }
-        if (total>64*1024*1024) throw Error('Backup exceeds 64 MiB. Download JSON instead.');
+        for (let i=first;i<index;i++) {
+          await emit(items[i]);
+          delete items[i].blob;
+        }
         progress(index,items.length+1);
         if (performance.now()-start>30 && !worker) await new Promise(resolve=>setTimeout(resolve,0));
       }
@@ -79,5 +121,5 @@ const zipAssets=(()=>{
       console.info('[KomaFlow] profile',JSON.stringify({zipStoreMs:performance.now()-start,hits,files:index,bytes:total}));
     } finally {worker?.terminate();}
   }
-  return {prepare,clear(){cache.clear();size=0;}};
+  return {prepare,checksum,clear(){cache.clear();size=0;}};
 })();

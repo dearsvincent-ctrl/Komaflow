@@ -16,15 +16,11 @@ Use **Clear export cache** to discard prepared video groups and ZIP assets. The 
 
 ## Saves and recovery
 
-Manual Save commits a compact JSON snapshot, a previous manual checkpoint and new media blocks together in IndexedDB. Sources are matched by exact strings. Up to 64 small files or 512 KiB of source characters share a write. A larger individual file occupies its own block. Changing settings reuses media blocks. Unreferenced blocks are removed in the same transaction. A stale tab is refused if another tab has advanced the revision. Legacy saves remain readable and untouched.
+See [backup and recovery](RECOVERY.md) for the current streaming ZIP and ZIP64 paths, 32 MiB multipart format, local version retention, timing-only JSON and downgrade restrictions. Earlier measurements below refer to the Fast Export 2.0 release. The ZIP cache holds up to 32 MiB of small binary output. New large imports use native Blob media. Existing data URLs above two MiB of characters are converted in chunks. Settings-only saves reuse media blocks.
 
-Turn on **Autosave a separate draft** in Export for the current session. After an idle interval of 2.5 seconds, the editor writes a draft, deferring while busy or playing. The last manual save opens on launch. Use **Recover draft** or **Previous save** to review a checkpoint. Manual Save commits the current state and clears the draft. A cancelled transaction leaves committed data alone. A draft cannot protect edits made immediately before Android kills the tab. Always keep an external backup.
+## Historical Fast Export rollback
 
-ZIP already used Store. Asset preparation converts original bytes once, computes CRC, and reuses Blob parts and CRCs for unchanged sources up to a 32 MiB payload cache. Workers prepare larger batches when available. No transcoding or repeated compression. Chrome Blob downloads allow deferred writes without requiring a File System Access picker. The portable limit is 4,096 entries and 64 MiB. Thousands of large production photos can exceed this limit even when smaller test panels fit. Use JSON backup for larger projects if device memory allows. Streaming arbitrary-size saves directly to Android storage remains unverified.
-
-## Rollback
-
-The previous release is tagged [stable-before-fast2](https://github.com/dearsvincent-ctrl/Komaflow/tree/stable-before-fast2) at 71899b4. For an individual export, choose Fast Export or Real-Time Export. Before a site rollback, save the current project as JSON and verify it reopens. The old release reads only its pre-upgrade save slot and accepts at most 512 ZIP entries. It cannot read the new checkpoint layout. Keep backups of newer work separate.
+The previous release is tagged [stable-before-fast2](https://github.com/dearsvincent-ctrl/Komaflow/tree/stable-before-fast2) at 71899b4. For an individual export, choose Fast Export or Real-Time Export. Consult the current recovery guide before any rollback. The old release reads only its pre-upgrade save slot and accepts at most 512 ZIP entries. It cannot read the new checkpoint layout. Keep backups of newer work separate.
 
 From a clean main checkout, restore only the published tree with `git restore --source stable-before-fast2 --staged --worktree -- docs`, run the original Pages and audit checks, update the coordination files, commit, then push main. Verify the Pages job and hosted checks. Import the JSON explicitly. Keep a JSON copy of any edits made while downgraded and import it when returning to the new release.
 

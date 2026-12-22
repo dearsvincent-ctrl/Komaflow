@@ -1,5 +1,18 @@
 # KomaFlow status
 
+## Backup and recovery release
+
+The 64 MiB project ceiling has been removed. See [Recovery](RECOVERY.md) for user steps, storage bounds and the diagnosis. The app retains versioned drafts by default and writes a safety checkpoint before replacing active work. It does not reconstruct missing historical data. Older entries without timestamps are labeled accordingly.
+
+Local checks used Linux Chromium 156.0.8078.79. Generated NEXUS-derived 1920 × 1080 PNG projects with 209, 500 and 1,000 panels, fractional durations, dialogue, music, camera settings, FX, speech and transitions survived local reload and ZIP restoration. Tests compared the timeline JSON and binary SHA-256 digests. The 209-panel run included a 69 MiB WAV. The runner requested 128 MiB V8 old space and used a touch viewport. This does not restrict total memory or reproduce Android process termination.
+
+- A 4,294,968,015-byte logical ZIP64 round trip with repeated Blob data verified 64-bit offsets, length, CRC and final bytes in Chromium. It did not download 4 GiB to a phone.
+- An isolated upgrade from commit 2103851 read its actual manual save, session draft and ZIP. Direct file writing used real origin-private storage and a substituted picker. Draft media survived a full Chromium restart with its original source moved.
+- Simulated 209 → 129 restore with a forced IndexedDB abort retained 209. Confirming a subsequent 129-panel restore and reopening its safety checkpoint after reload recovered 209 with identical fractional timings.
+- Development tests caught a missing v1 startup fallback, a touch scroll target shifted by the new buttons and stale draft status. Each was corrected and retested. Two recorder checks missed expected frames in early runs. Both passed when repeated separately from stress work. Real-time recording remains sensitive to load. AAC checks use the existing adapter where indicated.
+
+No production media, Android crash log, physical memory pressure, native Android picker or original lost snapshot was available. Keep verified external copies.
+
 ## Timeline integrity
 
 [Release 3bc57d8](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/50719665919) is live. All 17 hosted Chromium checks passed, including the 129-panel data regression, clock simulation, three export paths, cache, checkpoint recovery, panel edits and appends. The 129-panel video comparison and same-origin upgrade ran locally. Native AAC was simulated with an FFmpeg test adapter. The live real-time sample showed cuts 14.96 and 38.40 ms before their tones.
@@ -14,7 +27,7 @@ Local Pages, audit, audio, panel, append, frame, sync, cache and recovery checks
 
 [Results and limitations](PERFORMANCE.md) include 100, 250, 500 and 1,000-panel runs and the two-panel NEXUS timing project with substitute photographic artwork. The 1,000-panel fixture ran for 500 seconds and exported in 83.00 seconds versus 122.26 seconds previously. First-export picture and sound streams matched the stable version byte-for-byte. All timestamps matched. Partially cached repeats had minor lossy encoding differences beyond the cache boundary. The 24 MiB cache reused 3,216 of 12,000 frames in that case.
 
-Local save, edited save, reload and ZIP recovery matched all fields at all five sizes. The 1,000-panel edit wrote zero media and saved in 79 ms. Previous-save recovery, separate draft recovery, transaction cancellation, caption invalidation and dependent transitions passed. Tests ran on Linux Chromium 156 with touch emulation. The original production ZIP was not used. The newer entry limit is 4,096 with 64 MiB total. Device testing, sustained heat, hardware encoders and native AAC remain open.
+Local save, edited save, reload and ZIP recovery matched all fields at all five sizes. The 1,000-panel edit wrote zero media and saved in 79 ms. Previous-save recovery, separate draft recovery, transaction cancellation, caption invalidation and dependent transitions passed. Tests ran on Linux Chromium 156 with touch emulation. The original production ZIP was not used. Those historical ZIP limits are superseded by the recovery release. Device testing, sustained heat, hardware encoders and native AAC remain open.
 
 ## Fast Export
 
@@ -50,7 +63,7 @@ The owner confirmed the prior NEXUS 01–10 import on a physical Android device,
 - Local Chromium checks passed with tests/pages.py --local, tests/audit.py, tests/audio.py and tests/mp4.py. The audio test uses NumPy, Pillow, Playwright, Chromium, FFmpeg and ffprobe. No runtime dependencies were added.
 - Preview and export use one audio graph. Ten consecutive tones aligned with the expected alternating panel windows in the decoded 6 s VP8/Opus export. Background music, dialogue, SFX and ambience were present and the muted tone absent. A separate v1.1 overload test measured music at 28% under speech, full recovery and approximately 0.96 peak in the original decoded channels. The forced silent MP4 fallback remains VP9 on this build. Audio MP4 is unverified.
 - MP3, WAV, M4A and OGG decoded here. The suite exercised touch dragging, trim, split, duplicate, replacement, deletion, fades, seek while playing, mid-clip pause and restart, anchor changes, duration edits, confirmed fit, mute and solo controls, IndexedDB reload, ZIP restoration, portrait and landscape. Production voices and Android codec support remain unverified.
-- A five-second scheduling window shares active PCM. The reusable cache targets 48 MiB with space for a larger individual source. Whole recordings must still be decoded. Long tracks, numerous concurrent clips and backup creation can exceed phone memory. Test real projects and thermal behavior before relying on long exports. Keep the screen awake and the page visible. The ZIP limit remains 64 MiB and 512 entries.
+- A five-second scheduling window shares active PCM. The reusable cache targets 48 MiB with space for a larger individual source. Whole recordings must still be decoded. Long tracks, numerous concurrent clips and backup creation can exceed phone memory. Test real projects and thermal behavior before relying on long exports. Keep the screen awake and the page visible. For current archive limits see EPISODE_FORMAT.md.
 
 ## NEXUS episode import
 

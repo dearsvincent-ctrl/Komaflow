@@ -1,5 +1,9 @@
 # Approved priorities
 
+## Backup and recovery
+
+Validate browser storage, recovery after process termination, multi-file selection and downloaded sets on physical Android with a copy of the production episode. Keep manual saves separate from draft rotation. Preserve exact timing, native media and old ZIP readers. Monitor long audio decode memory and real-world mobile file limits.
+
 ## Timing reliability
 
 Keep save and append invariants under automated test. Compare the pinned timing on physical Android across an actual production session. Check speaker and Bluetooth latency and compare the offline movie with the preview. Keep real-time recording as a compatibility path.

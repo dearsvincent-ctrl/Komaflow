@@ -8,6 +8,7 @@
   <link rel="icon" href="./icon-192.png">
   <meta name="theme-color" content="#181c24">
   <style>
+    [hidden] {display:none!important}
     :root {
       --bg: #0e1015;
       --card: #181c24;
@@ -147,6 +148,7 @@
     #panelActions .btn {flex:auto}
     #panelActions #closeActions {flex:none}
     #orderBar {margin-bottom:10px}
+    #orderBar .btn {flex:1 1 auto;padding:0 5px;font-size:13px}
     #undoOrder {min-height:44px}
     #undoOrder:disabled {display:none}
     .app:not(.panel-open) #syncAlert {display:none}
@@ -212,11 +214,14 @@
         </div>
         <div class="row hidden" id="orderBar">
           <button class="btn" id="openActions">Move / insert</button>
+          <button class="btn" data-undo disabled>Undo edit</button>
+          <button class="btn" data-redo disabled>Redo edit</button>
         </div>
         <div class="panel-grid" id="panelGrid"></div>
       </section>
 
       <section id="tab-edit" class="hidden">
+        <div class="row"><button class="btn" data-undo disabled>Undo edit</button><button class="btn" data-redo disabled>Redo edit</button></div>
         <div class="card">
           <h3>Current Panel</h3>
           <div class="row">
@@ -342,6 +347,7 @@
       </section>
 
       <section id="tab-audio" class="hidden">
+        <div class="row"><button class="btn" data-undo disabled>Undo edit</button><button class="btn" data-redo disabled>Redo edit</button></div>
         <div class="mixbar">
           <button class="btn" id="rewind" aria-label="Restart episode"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M2 3h2v14H2zM17 3v14L6 10z"/></svg></button>
           <input id="audioTime" type="number" min="0" step=".001" aria-label="Episode seconds" inputmode="decimal">
@@ -361,6 +367,7 @@
             </label>
             <button class="btn" id="newTrack">+ Track</button>
           </div>
+          <button class="btn" id="lockTrack">Lock track</button>
           <p>Files start at the playhead on the selected track. Drag clips to move them. Tap the ruler to seek.</p>
           <div class="row">
             <label class="field">Track<select id="trackPick"></select></label>
@@ -381,6 +388,7 @@
         </div>
         <div class="card" id="clipTools">
           <h3>Clip</h3>
+          <button class="btn" id="lockClip">Lock clip</button>
           <select id="clipPick" aria-label="Select clip"></select>
           <div class="row">
             <label class="field">Move to track<select id="clipTrack"></select></label>
@@ -417,16 +425,25 @@
       <section id="tab-export" class="hidden">
         <div class="card">
           <h3>Project Backup</h3>
-          <label><input type="checkbox" id="autoDraft"> Autosave a separate draft in this session</label>
+          <label><input type="checkbox" id="autoDraft"> Autosave drafts on this device</label>
+          <button id="versions" class="btn">Inspect recovery history</button><div id="snapshots"></div>
+          <small>Save updates the manual version. Drafts stay separate. Keep an external ZIP too.</small>
           <div class="row">
             <button class="btn" id="open-draft">Recover draft</button>
             <button class="btn" id="open-previous">Previous save</button>
           </div>
           <p id="saveStatus" role="status"></p>
-          <p>Back up the entire episode including audio. Open ZIP backups in Import.</p>
+          <p>Complete backups include artwork and audio. Open ZIP in Import. For limited memory, save every numbered part, then select all parts together to restore.</p>
+          <div class="row">
+            <button class="btn" id="streamZip" hidden>Write ZIP directly</button>
+            <button class="btn" id="parts">Save in 32 MiB parts</button>
+            <label class="btn">Restore parts<input type="file" id="restoreParts" multiple></label>
+          </div>
+          <p>Timeline JSON contains edits and file references only. Load Backup can apply it to matching panel IDs and media paths. Keep the media separately. Full JSON is for small projects only.</p>
+          <button class="btn" id="timelineJsonBtn">Timeline JSON · no media</button>
           <div class="row">
             <button class="btn btn-primary" id="exportZipBtn">Episode ZIP</button>
-            <button class="btn" id="exportJsonBtn" type="button">Download JSON</button>
+            <button class="btn" id="exportJsonBtn" type="button">Full JSON · small only</button>
             <label class="btn" for="importBackupInput">
               <span>Load Backup</span>
               <input id="importBackupInput" type="file" accept=".json,application/json,text/plain,*/*" />
@@ -496,7 +513,7 @@
   <dialog id="renderDialog" aria-labelledby="renderTitle" style="background:#181c24;color:white;border:1px solid #475569;border-radius:16px;width:min(88vw,380px)">
     <h3 id="renderTitle">Fast Export</h3>
     <progress id="renderMeter" max="100" style="width:100%"></progress>
-    <p id="renderStats"></p>
+    <p id="renderStats"></p><button id="savePart" class="btn" hidden></button>
     <button class="btn" id="cancelRender">Cancel export</button>
   </dialog>
   <script src="./vendor/mp4-muxer.js"></script>
@@ -505,6 +522,7 @@
   <script src="./render-plan.js"></script>
   <script src="./fast-export.js"></script>
   <script src="./panel-order.js"></script>
+  <script src="./media.js"></script>
   <script src="./zip-assets.js"></script>
   <script src="./local-save.js"></script>
   <script src="./episode-zip.js"></script>
@@ -557,7 +575,7 @@
       let currentIndex = 0;
       const basename = x => String(x || '').split(/[\\/]/).pop().toLowerCase();
       const key = x => basename(x).replace(/\.[^.]+$/, '').replace(/[-_ ]/g,'').replace(/(\d+)/g, n => String(Number(n)));
-      const embedded = src => typeof src === 'string' && /^data:image\//i.test(src);
+      const embedded = src => typeof src === 'string' && (/^data:image\//i.test(src)||MediaStore.get(src)?.type.startsWith('image/'));
       function reference(p) {
         return p.assetPath || p.filename || p.fileName || p.imageFile || p.imagePath ||
           (typeof p.image === 'string' && !embedded(p.image) ? p.image : '');
@@ -581,7 +599,10 @@
         stopPlay();
         try { await work(); }
         catch (error) { failure(action, error); }
-        finally { app.inert = false; }
+        finally {
+          app.inert=false;
+          if (!booting) { edited(); edits.collect(); }
+        }
       }
       log('startup', {embedded: self !== top, protocol: location.protocol, secure: isSecureContext});
       for (const input of document.querySelectorAll('input[type=file]')) {
@@ -590,8 +611,16 @@
         }
       }
       const fxOn = (p,k) => typeof p.fx === 'object' ? !!p.fx?.[k] : p.fx === k;
-      function readFile(f, mode='data') { return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error || Error('Cannot read file'));mode==='text'?r.readAsText(f):r.readAsDataURL(f);}); }
+      let inlineBytes=0;
+      function readFile(f, mode='data') {
+        if (mode==='native' || mode==='data' && (f.size>=2*1048576 || inlineBytes+f.size>16*1048576)) return Promise.resolve(MediaStore.link(f));
+        if (mode==='data') inlineBytes+=f.size;
+        return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error || Error('Cannot read file'));mode==='text'?r.readAsText(f):r.readAsDataURL(f);}); }
       async function validateImage(src) {
+        if (MediaStore.get(src) && window.createImageBitmap) {
+          try { (await createImageBitmap(MediaStore.get(src))).close(); return; }
+          catch { /* Try Image below. */ }
+        }
         // HTMLImageElement.decode can populate the browser's image cache for every imported panel.
         if (window.createImageBitmap && Uint8Array.fromBase64 && /^data:image\/(png|jpeg|webp);base64,/i.test(src)) {
           try {
@@ -607,14 +636,16 @@
         catch { throw Error('Cannot decode image. Try PNG, JPEG or WebP.'); }
         finally { im.removeAttribute('src'); }
       }
-      async function readImage(file) {
-        let src = await readFile(file);
+      async function readImage(file,native=false) {
+        let src = await readFile(file,native?'native':'data');
         // Some Android document providers omit the MIME type.
         if (!embedded(src)) {
-          const ext = src.includes(',iVBORw0KGgo') ? 'png' : src.includes(',/9j/') ? 'jpg' :
+          const prefix=MediaStore.get(src)?await readFile(file.slice(0,12),'prefix'):src;
+          const ext = prefix.includes(',iVBORw0KGgo') ? 'png' : prefix.includes(',/9j/') ? 'jpg' :
             file.name.split('.').pop().toLowerCase();
           if (!['png','jpg','jpeg','webp','gif','avif'].includes(ext)) throw Error('Unsupported image format');
-          src = src.replace(/^data:[^;]*;/, 'data:image/' + (ext === 'jpg' ? 'jpeg' : ext) + ';');
+          if (MediaStore.get(src)) src=MediaStore.link(file.slice(0,file.size,'image/'+(ext==='jpg'?'jpeg':ext)));
+          else src = src.replace(/^data:[^;]*;/, 'data:image/' + (ext === 'jpg' ? 'jpeg' : ext) + ';');
         }
         await validateImage(src);
         return src;
@@ -623,7 +654,7 @@
         studio.rebuild();
         if (typeof RenderPlan!=='undefined') RenderPlan.releaseOld(project);
         captionSource=null;
-        if (byId('autoDraft').checked) draftSoon();
+
         const [w,h] = new Map([['9:16',[720,1280]],['1:1',[960,960]]]).get(project.aspectRatio) || [1280,720];
         canvas.width = w;
         canvas.height = h;
@@ -640,6 +671,7 @@
         syncEditor();
         drawPanel(currentIndex,0);
         if (!byId('tab-export').classList.contains('hidden')) detectExport();
+        edited();
       }
       function normalise(p,i) {
         const number = (v,d) => Number.isFinite(Number(v)) && v != null ? Number(v) : d;
@@ -1112,7 +1144,7 @@
           a.href = item.data;
           a.download = item.path.split('/').pop();
           list.append(a,document.createElement('br'));
-          if (item.data.startsWith('data:audio/')) {
+          if (item.data.startsWith('data:audio/') || MediaStore.get(item.data)?.type.startsWith('audio/')) {
             const player = document.createElement('audio');
             player.controls = true;
             player.preload = 'none';
@@ -1128,8 +1160,9 @@
       }
       async function handleImageFiles(list) {
         const sources = [], errors = [];
+        const native=list.reduce((n,f)=>n+f.size,0)>16*1048576;
         for (const file of naturalSortFiles(list)) {
-          try { sources.push({assetPath:file.name,image:await readImage(file)}); }
+          try { sources.push({assetPath:file.name,image:await readImage(file,native)}); }
           catch (e) { errors.push(file.name + ' — ' + e.message); }
         }
         const slots = project.panels.filter(p=>!p.image);
@@ -1167,6 +1200,7 @@
       });
 
       async function importManifest(data,restore=false,pack=null,append=false) {
+        if (data?.timelineOnly) throw Error('Timeline JSON has no media. Use an episode ZIP for full restoration.');
         if (!Array.isArray(data?.panels) || (!data.panels.length && !restore))
           throw Error('Expected a non-empty panels array.');
         if (data.panels.some(p=>!p || typeof p !== 'object' || Array.isArray(p)))
@@ -1187,7 +1221,7 @@
         const unassigned = restore ? data.unassigned ?? [] : [];
         const packageFiles = restore ? data.packageFiles ?? [] : pack?.extras ?? project.packageFiles ?? [];
         if (!Array.isArray(packageFiles) || packageFiles.some(f=>typeof f?.path !== 'string' ||
-            typeof f.data !== 'string' || !/^data:[\w.+/-]+;base64,/.test(f.data)))
+            typeof f.data !== 'string' || !MediaStore.get(f.data) && !/^data:[\w.+/-]+;base64,/.test(f.data)))
           throw Error('Invalid packaged file in backup.');
         if (!Array.isArray(unassigned)) throw Error('Invalid unassigned artwork.');
         for (const q of unassigned) {
@@ -1254,6 +1288,9 @@
           return;
         }
         studio.validate(next);
+        if (!booting && (project.panels.length || project.packageFiles?.length)) {
+          await checkpoints.save(project,'safety');
+        }
         const previous=project, previousIndex=currentIndex;
         try {
           project=next;
@@ -1268,6 +1305,8 @@
           throw error;
         }
         ordering.reset();
+        edits.capture(project,true);
+        if (!booting) draftSoon();
         showAssignments();
         log(restore?'restore':'manifest',{slots:incoming.length,missing,unassigned:unassigned.length});
         report(restore ? 'Restored '+panels.length+' panels' :
@@ -1279,14 +1318,24 @@
       async function importZip(file,append) {
         report('Checking episode ZIP…');
         if (typeof readEpisodeZip !== 'function') throw Error('Reload KomaFlow to load ZIP support.');
-        const {text,files} = await readEpisodeZip(file);
+        const {text,files,total} = await readEpisodeZip(file);
+        // Budget against the active workspace, not the sum of prior imports.
+        inlineBytes=0;
+        MediaStore.visit(project,v=>{if (v.startsWith('data:')) inlineBytes+=v.length*.75;});
+        const native=total>16*1048576;
         const data = parse(text);
         const images = [], extras = [];
+        const extraTypes=new Map(data.komaflowBackup===1 && data.backupRefs===true ? data.backupFiles.map(f=>[f.original||f.fields.path,f.typeHint]):[]);
         for (const item of files) {
-          if (item.file.type.startsWith('image/')) {
-            images.push({assetPath:item.path,image:await readImage(item.file)});
+          if (extraTypes.has(item.path)) {
+            const type=extraTypes.get(item.path);
+            if (!/^[\w.+/-]+$/.test(type)) throw Error('Invalid backup media type');
+            item.file=item.file.slice(0,item.file.size,type);
+          }
+          if (!extraTypes.has(item.path) && item.file.type.startsWith('image/')) {
+            images.push({assetPath:item.path,image:await readImage(item.file,native)});
           } else {
-            extras.push({path:item.path,data:await readFile(item.file)});
+            extras.push({path:item.path,data:await readFile(item.file,native?'native':'data')});
           }
         }
         if (data.komaflowBackup===1) {
@@ -1294,12 +1343,30 @@
           await importManifest(unpackBackup(data,images,extras),true,null,append);
         } else await importManifest(data,false,{images,extras},append);
       }
+      picker('restoreParts','Multipart restore failed',async files=>importZip(await joinParts(files),false));
       picker('zipInput','ZIP import failed',([file])=>importZip(file,false));
       picker('appendZipInput','Append failed',([file])=>importZip(file,true));
       picker('manifestInput','Import failed',async ([file])=>importManifest(parse(await readFile(file,'text'))));
       picker('importBackupInput','Backup restore failed',async ([file])=>{
         const data = parse(await readFile(file,'text'));
-        if (!project.panels.length || confirm('Replace the current project with this backup? Unsaved edits will be lost.'))
+        if (data.timelineOnly===1) {
+          const byPanel=new Map(project.panels.map(p=>[p.id,p]));
+          const files=new Map(project.packageFiles?.map(f=>[f.path,f]));
+          if (!byPanel.size || data.panels.length!==byPanel.size ||
+              new Set(data.panels.map(p=>p.id)).size!==byPanel.size ||
+              data.panels.some(p=>!byPanel.has(p.id) || p.assetPath!==byPanel.get(p.id).assetPath) ||
+              (data.packageFiles?.length||0)!==files.size || data.packageFiles?.some(f=>!files.has(f.path)))
+            throw Error('Open the matching project first. Panel IDs, artwork paths and library paths must match.');
+          if (!confirm('Apply timeline settings, panel order and audio edits to the current media? Check that the artwork and recordings match. A safety copy will be saved.')) return;
+          const panels=data.panels.map(p=>({...byPanel.get(p.id),...p,image:byPanel.get(p.id).image}));
+          const next={...project,panels,audio:data.audio,subtitles:data.subtitles};
+          if (data.appendedEpisodes) next.appendedEpisodes=data.appendedEpisodes.map((a,i)=>({
+            ...a,sourceManifest:project.appendedEpisodes?.[i]?.sourceManifest
+          }));
+          await importManifest(next,true);
+          return;
+        }
+        if (!project.panels.length || confirm('Replace the current project with this backup? A safety copy will be kept locally.'))
           await importManifest(data,true);
       });
       document.getElementById('pasteManifestBtn').onclick = ()=>busy('Import failed',()=>
@@ -1312,6 +1379,7 @@
           const text = await f.text();
           project.subtitles = text.split(/\r?\n\r?\n/).filter(Boolean);
           drawPanel(currentIndex,scrub.value/100);
+          edited();
           toast(`Loaded ${project.subtitles.length} subtitle blocks`);
         } catch (err) { toast("Subtitle load failed"); }
         finally { e.target.value = ""; }
@@ -1333,6 +1401,7 @@
       document.getElementById("deletePanelBtn").onclick = () => {
         stopPlay();
         if (project.panels.length <= 1) return toast("Keep at least 1 panel");
+        if (studio.hasLockedAnchor(project.panels[currentIndex])) return toast('Unlock anchored clips before deleting the panel.');
         ordering.reset();
         studio.detach(project.panels[currentIndex]);
         project.panels.splice(currentIndex, 1);
@@ -1434,43 +1503,114 @@
       byId('playBtn').onclick=play;
 
       const checkpoints=localSaves(db);
-      let draftTimer, dirty=false;
+      const edits=editHistory();
+      let draftTimer,draftVersion=0,dirty=false,booting=true,restoring=false;
+      try { byId('autoDraft').checked=localStorage.getItem('kf-auto')!=='off'; }
+      catch { byId('autoDraft').checked=true; }
+
+      function edited() {
+        if (booting || restoring || !edits.capture(project)) return;
+        draftSoon();
+      }
       function draftSoon() {
         clearTimeout(draftTimer);
-        if (!byId('autoDraft').checked) return;
+        if (!byId('autoDraft').checked) {
+          byId('saveStatus').textContent='Draft autosave is off.';
+          return;
+        }
         dirty=true;
-        draftTimer=setTimeout(async()=>{
-          if (app.inert || playing) return draftSoon();
-          if (!dirty || !project.panels.length) return;
-          dirty=false;
-          try {
-            await checkpoints.save(project,'draft');
-            byId('saveStatus').textContent='Draft saved locally. Your manual save is unchanged.';
-          } catch(e) { byId('saveStatus').textContent='Draft failed — '+e.message; }
-        },2500);
+        draftVersion++;
+        byId('saveStatus').textContent='Draft pending…';
+        draftTimer=setTimeout(()=>flushDraft(false),1800);
       }
-      app.addEventListener('change',e=>{
-        if (e.target.type==='file' && e.target.id!=='importBackupInput') draftSoon();
+      async function flushDraft(force) {
+        if (!dirty || !byId('autoDraft').checked || !project.panels.length) return;
+        if (app.inert && !force) {draftTimer=setTimeout(()=>flushDraft(false),500);return;}
+        dirty=false;
+        const version=draftVersion;
+        try {
+          await checkpoints.save(project,'draft');
+          if (version!==draftVersion) return;
+          byId('saveStatus').textContent='Draft saved locally. Your manual save is unchanged.';
+        } catch(e) {
+          dirty=true;
+          byId('saveStatus').textContent='Draft failed — '+e.message;
+          toast('Autosave failed. Keep a complete backup.');
+        }
+      }
+      document.addEventListener('visibilitychange',()=>{if (document.hidden) flushDraft(true);});
+      window.addEventListener('pagehide',()=>flushDraft(true));
+      for (const type of ['input','change','click']) app.addEventListener(type,e=>{
+        if (e.target!==scrub && !app.inert && e.target.closest('#tab-edit,#tab-audio,#tab-panels')) edited();
       });
-      app.addEventListener('input',e=>{
-        if (!e.target.closest('#tab-export') && e.target!==scrub) draftSoon();
-      });
-      app.addEventListener('click',e=>{
-        if (e.target.closest('#tab-panels,#tab-edit,#tab-audio,#tab-import')) draftSoon();
-      });
-      document.addEventListener('pointerup',e=>{
-        if (e.target.closest?.('.lane,#panelGrid,#panelActions')) draftSoon();
-      });
-      byId('autoDraft').onchange=()=>draftSoon();
-      for (const slot of ['draft','previous']) byId('open-'+slot).onclick=()=>busy('Recovery failed',async()=>{
+      byId('autoDraft').onchange=e=>{
+        try { localStorage.setItem('kf-auto',e.target.checked?'on':'off'); } catch {}
+        draftSoon();
+      };
+      for (const button of document.querySelectorAll('[data-undo],[data-redo]')) {
+        button.onclick=()=>busy('Edit recovery failed',async()=>{
+          const target=edits.move(button.hasAttribute('data-redo'));
+          if (!target) return;
+          restoring=true;
+          try {
+            const id=project.panels[currentIndex]?.id;
+            project=target;
+            currentIndex=Math.max(0,target.panels.findIndex(p=>p.id===id));
+            ordering.reset();
+            await studio.reset();
+            refresh();
+            draftSoon();
+          } finally { restoring=false; }
+        });
+      }
+      function describe(s) {
+        return (s.kind||'Editor')+' · '+(s.date?new Date(s.date).toLocaleString():s.kind?'Date unavailable':'now')+
+          ' · '+s.count+' panels · '+s.duration+' s · '+s.clips+' clips';
+      }
+      async function recover(slot) {
+        const row=(await checkpoints.load('list')).find(s=>s.slot===slot);
         const saved=await checkpoints.load(slot);
         if (!saved) return toast('No '+slot+' save available.');
-        if (!confirm('Load this '+slot+' save? This replaces unsaved edits in the editor.')) return;
-        clearTimeout(draftTimer);
+        if (!confirm('Replace the editor with this possibly older version?\n'+describe(row||checkpoints.describe(saved))+
+          '\n'+describe(checkpoints.describe(project))+'\nYour current work will be protected locally.')) return;
         await importManifest(saved,true);
+        byId('snapshots').replaceChildren();
         toast('Recovered locally. Tap Save to keep this version.');
+      }
+      for (const slot of ['draft','previous']) byId('open-'+slot).onclick=()=>busy('Recovery failed',()=>recover(slot));
+      byId('versions').onclick=()=>busy('Recovery failed',async()=>{
+        const list=byId('snapshots');
+        list.replaceChildren();
+        const rows=await checkpoints.load('list');
+        if (!rows.length) list.textContent='No local snapshots yet.';
+        for (const row of rows) {
+          const box=document.createElement('details'),title=document.createElement('summary'),
+            info=document.createElement('p'),button=document.createElement('button');
+          title.textContent=describe(row);
+          info.textContent=[row.title,row.first,row.last].filter(Boolean).join(' · ');
+          button.className='btn';
+          button.textContent='Review and restore';
+          button.onclick=()=>busy('Recovery failed',()=>recover(row.slot));
+          box.append(title,info,button);
+          list.append(box);
+        }
       });
-      function saveTask(zip) {
+      function requestPart(signal,blob,name,n,last) {
+        return new Promise((resolve,reject)=>{
+          const button=byId('savePart');
+          const abort=()=>reject(signal.reason);
+          signal.addEventListener('abort',abort,{once:true});
+          button.hidden=false;
+          button.textContent='Download '+(last?'final ':'')+'part '+n;
+          button.onclick=()=>{
+            signal.removeEventListener('abort',abort);
+            button.hidden=true;
+            button.onclick=null;
+            try {download(blob,name);resolve();} catch(e) {reject(e);}
+          };
+        });
+      }
+      function saveTask(zip,handle) {
         return busy(zip?'ZIP backup failed':'Save failed',async()=>{
           const dialog=byId('renderDialog'), controller=new AbortController(), signal=controller.signal;
           const start=performance.now(), status=byId('saveStatus');
@@ -1490,24 +1630,39 @@
             await new Promise(resolve=>setTimeout(resolve,0));
             signal.throwIfAborted();
             if (zip) {
-              const blob=await episodeBackup(project,signal,progress);
-              signal.throwIfAborted();
-              download(blob,'komaflow-episode.zip');
+              if (zip==='stream') {
+                const stream=await (await handle).createWritable();
+                try {
+                  await episodeBackup(project,signal,progress,b=>stream.write(b));
+                  signal.throwIfAborted();
+                  await stream.close();
+                } catch(e) { await stream.abort().catch(()=>{}); throw e; }
+              } else if (zip==='parts') {
+                const parts=partWriter((...args)=>requestPart(signal,...args),signal);
+                await episodeBackup(project,signal,progress,parts.write);
+                await parts.finish();
+              } else {
+                const blob=await episodeBackup(project,signal,progress);
+                signal.throwIfAborted();
+                download(blob,'komaflow-episode.zip');
+              }
             } else {
               await checkpoints.save(project,'current',signal,progress);
               dirty=false;
               clearTimeout(draftTimer);
             }
-            status.textContent=zip?'ZIP download requested. Check Downloads.':'Saved locally';
+            status.textContent=zip==='stream'?'ZIP written.':zip==='parts'?'All parts requested. Verify every file in Downloads.':zip?'ZIP download requested. Check Downloads.':'Saved locally';
             toast(status.textContent);
           } catch(e) {
             if (signal.aborted) status.textContent='Save cancelled.';
             else {
-              status.textContent=e.message+' Download a JSON backup in Export.';
+              status.textContent=e.message+' Try a multipart backup in Export.';
               throw Error(status.textContent);
             }
           } finally {
             dialog.close();
+            byId('savePart').hidden=true;
+            byId('savePart').onclick=null;
             dialog.oncancel=byId('cancelRender').onclick=null;
             byId('cancelRender').textContent='Cancel export';
           }
@@ -1523,8 +1678,21 @@
         a.remove();
         setTimeout(()=>URL.revokeObjectURL(a.href),60000);
       }
+      byId('parts').onclick=()=>saveTask('parts');
+      if (window.showSaveFilePicker) {
+        byId('streamZip').hidden=false;
+        byId('streamZip').onclick=async()=>{
+          try { await saveTask('stream',await showSaveFilePicker({suggestedName:'komaflow-episode.zip'})); }
+          catch(e) {if (e.name!=='AbortError') failure('Direct write unavailable',e);}
+        };
+      }
+      byId('timelineJsonBtn').onclick=()=>{
+        try { download(MediaStore.timeline(project),'komaflow-timeline.json'); }
+        catch(e) {failure('Timeline backup failed',e);}
+      };
       document.getElementById('exportJsonBtn').onclick = ()=>{
         try {
+          if (!MediaStore.small(project)) throw Error('Full JSON unsafe for this project. Use Episode ZIP, parts or Timeline JSON.');
           download(new Blob([JSON.stringify(project)],{type:'application/json'}),'episode.json');
           toast('Backup download requested');
         } catch (e) { failure('Backup failed',e); }
@@ -1719,7 +1887,7 @@
       });
 
       const studio=createMixer({project:()=>project,stop:stopPlay,seek:seekEpisode,time:()=>position,
-        toast,busy,readFile,redraw:refresh});
+        toast,busy,readFile,redraw:refresh,edited});
       const ordering=createPanelOrder({project:()=>project,current:()=>currentIndex,
         select:i=>{currentIndex=i;},stop:stopPlay,refresh,toast,picker,readImage,makePanel,asset});
       bindEditor();
@@ -1728,12 +1896,19 @@
       busy('Restore failed',async ()=>{
         let saved;
         try { saved = await checkpoints.load(); }
-        catch (e) { failure('Local storage unavailable',Error(e.name+' — use JSON backups.')); }
+        catch (e) { failure('Local storage unavailable',Error(e.name+' — use ZIP backups.')); }
         if (saved === undefined) {
           try { saved = JSON.parse(localStorage.getItem('komaflow_project')); }
           catch (e) { failure('Legacy save unavailable',e); }
         }
         if (saved) await importManifest(saved,true);
+        if (await checkpoints.hasDraft().catch(()=>false)) {
+          byId('saveStatus').textContent='A separate draft is available. Inspect recovery history before saving.';
+          toast('Draft available in Export → Inspect recovery history');
+        }
+      }).finally(()=>{
+        edits.capture(project,true);
+        booting=false;
       });
     })();
   </script>

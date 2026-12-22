@@ -1,5 +1,5 @@
 // Persistent values are plain seconds, gains, IDs and paths. Decoded PCM never enters a backup.
-function createMixer({project, stop, seek, time, toast, busy, readFile, redraw}) {
+function createMixer({project, stop, seek, time, toast, busy, readFile, redraw, edited}) {
   const $ = id => document.getElementById(id);
   const types = {narration:'Narration', dialogue:'Dialogue', music:'Music', sfx:'Sound effects', ambience:'Ambience'};
   const colors = {narration:'#6654c5',dialogue:'#166b86',music:'#11725a',sfx:'#98491f',ambience:'#635377'};
@@ -48,10 +48,12 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
     }
   }
   async function decode(data) {
+    decoder ??= new OfflineAudioContext(2,1,44100);
+    const blob=MediaStore.get(data);
+    if (blob) return decoder.decodeAudioData(await blob.arrayBuffer());
     const raw=atob(data.slice(data.indexOf(',')+1));
     const input=new Uint8Array(raw.length);
     for (let i=0;i<raw.length;i++) input[i]=raw.charCodeAt(i);
-    decoder ??= new OfflineAudioContext(2,1,44100);
     return decoder.decodeAudioData(input.buffer);
   }
   async function buffer(path) {
@@ -85,10 +87,11 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
       unique(t.id);
       t.volume ??= 1;
       check(Object.hasOwn(types,t.kind) && typeof t.name==='string' && gain(t.volume));
-      check([t.mute,t.solo].every(v=>v==null || typeof v==='boolean'));
+      check([t.mute,t.solo,t.locked].every(v=>v==null || typeof v==='boolean'));
     }
     for (const c of a.clips) {
       unique(c.id);
+      check(c.locked==null || typeof c.locked==='boolean');
       c.volume ??= 1;
       c.offsetSec ??= 0;
       c.fadeIn ??= 0;
@@ -315,7 +318,7 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
   }
   const clip = () => mix().clips.find(c=>c.id===selectedClip);
   const current = () => mix().tracks.find(t=>t.id===selectedTrack) || mix().tracks[0];
-  const files = () => (project().packageFiles || []).filter(f=>/^data:audio\//.test(f.data)||/\.(mp3|wav|ogg|m4a|opus|aac|flac)$/i.test(f.path));
+  const files = () => (project().packageFiles || []).filter(f=>MediaStore.get(f.data)?.type.startsWith('audio/')||/^data:audio\//.test(f.data)||/\.(mp3|wav|ogg|m4a|opus|aac|flac)$/i.test(f.path));
   function options(id,items,value) {
     const el=$(id);
     el.replaceChildren(...items.map(([v,label])=>new Option(label,v)));
@@ -357,11 +360,24 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
     const best=marks.reduce((prev,v)=>Math.abs(t-v)<Math.abs(t-prev)?v:prev,Infinity);
     return Math.abs(best-t)*pixels<=7 ? best : Math.round(t*10)/10;
   }
+  const lockedTrack=id=>mix().tracks.some(t=>t.id===id && t.locked);
+  const locked=c=>c.locked || lockedTrack(c.trackId);
+  const hasLockedAnchor=p=>project().audio?.clips.some(c=>c.panelId===p.id && locked(c));
+  $('lockClip').onclick=()=>{
+    const c=clip();
+    if (c && !lockedTrack(c.trackId)) {c.locked=!c.locked;render();}
+  };
+  $('lockTrack').onclick=()=>{
+    const t=current();
+    t.locked=!t.locked;
+    render();
+  };
   function drag(el,c) {
     el.addEventListener("touchstart",e=>e.preventDefault(),{passive:false});
     el.onpointerdown=e=>{
       if (!e.isPrimary || e.button!==0) return;
       stop();
+      if (locked(c)) {select(c);toast('Unlock before moving this clip.');return;}
       const bed=el.parentElement, lane=bed.parentElement;
       const box=$('timeline'), scroll=box.scrollLeft, top=box.scrollTop;
       const original=start(c), x=e.clientX, y=e.clientY;
@@ -387,8 +403,10 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
         $('audioTime').value=round(at);
       };
       el.onpointerup=()=>{
+        if (locked(c) || lockedTrack(dest)) {render();return toast('Track or clip is locked.');}
         if (at!==original) place(c,at);
         c.trackId=dest;
+        edited();
         requestAnimationFrame(()=>{ if (project().audio?.clips.includes(c)) select(c); });
       };
       el.onpointercancel=render;
@@ -404,6 +422,14 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
     const t=current();
     selectedTrack=t.id;
     const c=clip();
+    $('lockTrack').textContent=t.locked?'Unlock track':'Lock track';
+    for (const id of ['trackRole','trackName','trackVolume','audioFiles','addExisting']) $(id).disabled=!!t.locked;
+    if (c) {
+      $('lockClip').textContent=c.locked?'Unlock clip':'Lock clip';
+      $('lockClip').disabled=lockedTrack(c.trackId);
+      for (const el of $('clipTools').querySelectorAll('input,select,button'))
+        if (!['lockClip','clipPick'].includes(el.id)) el.disabled=!!locked(c);
+    }
     const trackOptions=tracks.map(t=>[t.id,t.name]);
     options('trackPick',trackOptions,t.id);
     options('trackRole',Object.entries(types),t.kind);
@@ -418,6 +444,7 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
     if (c) {
       options('clipPick',a.clips.map((v,i)=>[v.id,(i+1)+' · '+round(start(v))+'s · '+v.file.split('/').pop()]),c.id);
       options('clipTrack',trackOptions,c.trackId);
+      for (const opt of $('clipTrack').options) opt.disabled=lockedTrack(opt.value);
       options('anchor',[['','Absolute'],...panels.map((p,i)=>[String(i+1),'Panel '+(i+1)])],
         c.panelId==null ? '' : String(1+panels.findIndex(p=>p.id===c.panelId)));
       for (const [id,n] of Object.entries({clipStart:start(c),clipVolume:c.volume*100,
@@ -450,7 +477,8 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
         const btn=element(head,'button','',prop==='mute'?'M':'S');
         btn.setAttribute('aria-label',prop+' '+tr.name);
         btn.setAttribute('aria-pressed',!!tr[prop]);
-        btn.onclick=()=>{ tr[prop]=!tr[prop]; update(); };
+        btn.disabled=!!tr.locked;
+        btn.onclick=()=>{ tr[prop]=!tr[prop]; update(); edited(); };
       }
       const bed=element(lane,'div','lane-bed');
       bed.style.backgroundSize=pixels+'px 100%';
@@ -462,6 +490,7 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
       for (const v of a.clips.filter(v=>v.trackId===tr.id)) {
         const el=element(bed,'button','wave'+(c===v?' chosen':''));
         el.dataset.id=v.id;
+        if (locked(v)) el.style.outline='2px dashed #fc6';
         el.style.background=colors[tr.kind];
         el.style.left=start(v)*pixels+'px';
         el.style.width=Math.max(12,v.durationSec*pixels)+'px';
@@ -572,6 +601,7 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
   $('crossfade').onclick=()=>{
     const c=clip(),n=$('overlap').valueAsNumber;
     const next=mix().clips.filter(v=>v.trackId===c.trackId && start(v)>start(c)).sort((x,y)=>start(x)-start(y))[0];
+    if (next && locked(next)) return toast('Unlock the next clip first.');
     if (!next) return toast('Add a later clip on this track first.');
     const target=start(c)+c.durationSec-n;
     if (!(n>0 && n<=c.durationSec-c.fadeIn && n<=next.durationSec-next.fadeOut && target>=base(next)))
@@ -607,7 +637,7 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
   for (const id of ['audioFiles','replaceClip']) $(id).onchange=async e=>{
     const list=Array.from(e.target.files);
     e.target.value='';
-    if (!list.length) return;
+    if (!list.length || (id==='replaceClip'?locked(clip()):current().locked)) return;
     await busy('Audio import failed',async()=>{
       const paths=[],errors=[];
       for (const file of list) {
@@ -654,5 +684,5 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw})
       } finally { session.close(); }
     };
   }
-  return {rebuild,timeline:()=>timeline,prepare,offlineMix,hasAudio:()=>active().length>0,validate,importCues,reset,render,tick,detach,panelStart,length};
+  return {hasLockedAnchor,rebuild,timeline:()=>timeline,prepare,offlineMix,hasAudio:()=>active().length>0,validate,importCues,reset,render,tick,detach,panelStart,length};
 }
