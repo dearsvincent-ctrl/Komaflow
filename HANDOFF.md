@@ -2,6 +2,8 @@
 
 ## Recovery first
 
+[Release 72f0115](https://github.com/dearsvincent-ctrl/Komaflow/commit/72f0115) is [live on GitHub Pages](https://dearsvincent-ctrl.github.io/Komaflow/) after [deployment 51029946481](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/51029946481). The 17 existing hosted regression runs and two new hosted recovery suites passed in Linux Chromium 156. The scale runner used touch emulation, generated assets and a 128 MiB V8 old-space flag. Physical Android and the owner's real cut remain unverified.
+
 Read [RECOVERY.md](RECOVERY.md) before touching the live production session. Preserve any open unsaved work, check Export → Inspect recovery history for versions around 209 panels and 12 minutes, and verify a complete ZIP or all parts separately. The older production loss cannot be attributed conclusively or reversed without surviving data. Never ask for production art for the synthetic tests.
 
 Source rollback point 2103851 predates native media records. Do not write to new checkpoints with that client. Remaining device work covers Android provider downloads, restoration on a second profile, local quota, playback of long narration and memory pressure. File picker and full browser restart evidence are separated in PROJECT_STATUS.md.

@@ -2,7 +2,11 @@
 
 ## Backup and recovery release
 
+[Release 72f0115](https://github.com/dearsvincent-ctrl/Komaflow/commit/72f0115) is [live on GitHub Pages](https://dearsvincent-ctrl.github.io/Komaflow/) after [deployment 51029946481](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/51029946481). The 17 existing hosted regression runs and two new hosted recovery suites passed in Linux Chromium 156. The scale runner used touch emulation, generated assets and a 128 MiB V8 old-space flag. Physical Android and the owner's real cut remain unverified.
+
 The 64 MiB project ceiling has been removed. See [Recovery](RECOVERY.md) for user steps, storage bounds and the diagnosis. The app retains versioned drafts by default and writes a safety checkpoint before replacing active work. It does not reconstruct missing historical data. Older entries without timestamps are labeled accordingly.
+
+The hosted 209-panel archive measured 75,536,925 bytes with a 69 MiB WAV linked to a trimmed narration clip. Three reordered and renamed parts worked and an incomplete set was rejected. A timeline-only file reapplied to matching media. Undo, redo, both locks, cancelled restoration and recovery across a restart passed. The 500 and 1,000 panel archives measured 7,276,727 and 14,161,964 bytes with smaller audio. These two fixtures test panel count with relatively small artwork files. The legacy recorder sample showed cuts 3.33 ms early and 7.21 ms late, with a duplicate timestamp warning in FFmpeg raw conversion. Timing data in the project was unchanged.
 
 Local checks used Linux Chromium 156.0.8078.79. Generated NEXUS-derived 1920 × 1080 PNG projects with 209, 500 and 1,000 panels, fractional durations, dialogue, music, camera settings, FX, speech and transitions survived local reload and ZIP restoration. Tests compared the timeline JSON and binary SHA-256 digests. The 209-panel run included a 69 MiB WAV. The runner requested 128 MiB V8 old space and used a touch viewport. This does not restrict total memory or reproduce Android process termination.
 
