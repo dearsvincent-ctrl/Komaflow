@@ -1,5 +1,11 @@
 # KomaFlow handoff
 
+## Mixed-media editing
+
+Start with [the editing guide](MIXED_MEDIA.md) and [the 1.1 example](EPISODE_FORMAT.md). Choose Panels → + Video, move the appended clip to its desired position using the grip, then use Edit → Apply video settings. Audio is enabled when present. Mute it for external narration. Use a complete ZIP and verify on a copy before production use. Timeline JSON cannot transport footage.
+
+The planner can provide standalone MP4 or WebM footage inside the episode ZIP. Keep original asset bytes and source manifests out of the public repository. No physical Android acceptance or real NEXUS footage was available. Recheck mixed media under Android thermal and storage limits. Before a rollback see the warning about thumbnails in MIXED_MEDIA.md.
+
 ## Recovery first
 
 [Release 72f0115](https://github.com/dearsvincent-ctrl/Komaflow/commit/72f0115) is [live on GitHub Pages](https://dearsvincent-ctrl.github.io/Komaflow/) after [deployment 51029946481](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/51029946481). The 17 existing hosted regression runs and two new hosted recovery suites passed in Linux Chromium 156. The scale runner used touch emulation, generated assets and a 128 MiB V8 old-space flag. Physical Android and the owner's real cut remain unverified.

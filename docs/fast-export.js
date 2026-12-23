@@ -62,7 +62,7 @@ const FastExport=(()=>{
     canvas.height=height;
     const ctx=canvas.getContext('2d',{alpha:false});
     ctx.scale(1/scale,1/scale);
-    const pictures=new Map();
+    const pictures=new Map(), footage=KomaVideo.reader();
     const release=img=>img.close ? img.close() : img.removeAttribute('src');
     let codecHeader, dispose, v,a,failure,encoded=0,encodedAudio=0;
     const fail=error=>{failure ??= error;};
@@ -182,7 +182,7 @@ const FastExport=(()=>{
         return task;
       }
       async function picture(index) {
-        if (pictures.has(index)) return;
+        if (pictures.has(index) || project.panels[index].video) return;
         if (nextImage?.index===index) {
           const {img,error}=await nextImage.result;
           nextImage=null;
@@ -233,13 +233,15 @@ const FastExport=(()=>{
           if (index && tr?.durationSec && ['crossfade','dissolve'].includes(tr.type))
             await picture(index-1);
           await picture(index);
-          if (plan && !features.serial && !plan.low && index+1<project.panels.length && !nextImage)
+          if (plan && !features.serial && !plan.low && index+1<project.panels.length && !project.panels[index+1].video && !nextImage)
             nextImage=prefetch(index+1);
         }
         await ready(v);
         const beforePaint=performance.now();
         if (visible===null || visible!==lastVisible) {
-          paint(ctx,index,part,id=>pictures.get(id),i/fps);
+          const source=await footage.at(project,index,part,id=>pictures.get(id));
+          check();
+          paint(ctx,index,part,source,i/fps);
           stats.draws++;
         } else stats.reused++;
         lastVisible=visible;
@@ -261,6 +263,7 @@ const FastExport=(()=>{
     } finally {
       signal.removeEventListener('abort',close);
       close();
+      footage.close();
       dispose?.();
       for (const img of pictures.values()) release(img);
       canvas.width=canvas.height=0;

@@ -1,5 +1,17 @@
 # KomaFlow status
 
+## Mixed-media panels
+
+Local release checks passed for mixed and still-only projects, including cancelled saves, draft restart, the 209, 500 and 1,000 panel recovery fixtures, and synthetic ZIP64. The high panel counts apply to artwork and audio fixtures. The separate video projects were short generated clips.
+
+The working application accepts MP4 and WebM and mixes footage with static panels. Read [usage and known constraints](MIXED_MEDIA.md). The source checkpoint is e704c32. Test fixtures use temporary media, touch emulation and Linux Chromium, separate from physical Android acceptance.
+
+- Generated a four-second landscape project with stills, H.264/AAC MP4, VP9/Opus WebM and an overlapping WAV. Exercised 1.5× speed, 50% source gain, mute, both transition directions, trim, split, reorder, pause, seek, reload, ZIP restoration, append and a rejected bad file. The ZIP media bytes matched exactly.
+- Both offline modes returned 120 VP8 frames with Opus at 1280 × 720, 30 fps. The picture changed at 1.000 s and a five-millisecond tone detector crossed threshold at 0.999 s. This is a fixture measurement with finite detection resolution. Real-time WebM preserved the tested pictures and mix. Its frame count depends on load.
+- A 1080 × 1920 portrait export at 24 fps returned all 36 frames with a moving silent video source, static artwork, music and anchored SFX. The fixture included camera motion, a vignette and a timed bubble. A split initially modified the source manifest through a shared audio object. Copying the editable arrangement fixed the issue. The exact source and undo/redo comparisons passed.
+- One nine-effect stress recording produced a decoded Opus peak of 1.064. Tightening saturation above 0.75 gave 0.880 and 0.925 on two immediate repeat recordings. The test threshold remained unchanged. Encoded peaks depend on codec and content.
+- A timed Fast Export 2.0 check exceeded its 20-second test limit while another encoder was running. The sequential retry passed with five tone onset errors below 0.5 ms. The separate 129-panel regression yielded all 128 cuts at the correct frames and identical compressed streams across both offline modes. Device codec availability, long production movies, variable frame rate, heat, native AAC encoding and actual Android system pickers remain unverified.
+
 ## Backup and recovery release
 
 [Release 72f0115](https://github.com/dearsvincent-ctrl/Komaflow/commit/72f0115) is [live on GitHub Pages](https://dearsvincent-ctrl.github.io/Komaflow/) after [deployment 51029946481](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/51029946481). The 17 existing hosted regression runs and two new hosted recovery suites passed in Linux Chromium 156. The scale runner used touch emulation, generated assets and a 128 MiB V8 old-space flag. Physical Android and the owner's real cut remain unverified.

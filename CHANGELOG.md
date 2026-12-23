@@ -1,5 +1,13 @@
 # Change history
 
+## Mixed-media panels
+
+- Added Android-friendly local MP4 and WebM selection, duration detection, thumbnails, trim, speed, source volume and mute, split and transitions using the existing panel order tools.
+- Added timestamp-based video decoding and bounded sound jobs for preview, real-time capture and both offline exporters. Kept video out of static cache reuse.
+- Extended the 1.1 episode format, local recovery and ZIP append paths. Shared file references avoid copying split footage. Separated imported audio edits from the original source manifest.
+- Increased master limiter headroom for loud combined tracks after an Opus overload test. Preserved the linear range through 0.75 and all saved gains.
+- Added generated mixed-media acceptance tests and a local MPL-licensed Mediabunny dependency. Rollback point e704c32.
+
 ## Project backup and recovery
 
 - Replaced the 64 MiB ZIP ceiling with range reads, incremental CRC, ZIP64, optional direct writes and 32 MiB multipart backup and restore.

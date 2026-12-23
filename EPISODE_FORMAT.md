@@ -1,6 +1,37 @@
 # KomaFlow episode delivery
 
-Send a single ZIP to the creator. In KomaFlow choose **Import → Open / Replace Project** for a standalone episode or **Append to Current Project** for a continuation. The creator can use **Save** or **Export → Episode ZIP** or **Download JSON** after checking the project. Keep production assets out of the public GitHub repository.
+## Mixed panels in schema 1.1
+
+Existing image-only v1.0 and v1.1 episodes need no changes. Add a video panel in the desired order using a relative path inside a complete ZIP. For example, this episode needs two PNGs and the MP4 file.
+
+```json
+{
+  "schemaVersion": "1.1",
+  "aspectRatio": "16:9",
+  "panels": [
+    {"id": "p04", "order": 1, "image": "panels/04.png", "durationSec": 3.125},
+    {
+      "id": "cinematic-04b", "order": 2,
+      "video": {
+        "file": "video/chase.mp4", "inSec": 0.5, "outSec": 3.5,
+        "speed": 1.5, "volume": 0.6, "mute": false
+      },
+      "camera": {"start": {"zoom": 1}, "end": {"zoom": 1}},
+      "transition": {"type": "crossfade", "durationSec": 0.2},
+      "bubbles": [{"text": "Run!", "startSec": 0.1, "endSec": 1.1}]
+    },
+    {"id": "p05", "order": 3, "image": "panels/05.png", "durationSec": 4}
+  ]
+}
+```
+
+- Use video.file for MP4 or WebM. Only the path is required. For a full clip the shorthand `"video": "video/chase.mp4"` is accepted. Omit image on authored video panels. Studio stores a generated thumbnail there. A loose manifest can reference video paths already in the open library.
+- Source inSec defaults to zero, outSec to the primary video duration. Speed defaults to 1 and ranges from 0.25 to 4. Volume is a linear gain from 0 to 2, default 1. Mute is a boolean, default false. The example requires a source at least 3.5 seconds long.
+- Omit durationSec to derive it as (outSec − inSec) / speed. Conflicting explicit durations are rejected. Panel-relative dialogue, bubbles and external clip times use elapsed episode seconds after speed adjustment. The example's shot lasts two seconds. For an unaltered full-frame animated shot specify both camera zooms as 1. Existing camera defaults otherwise apply.
+- Studio fills duration, first, hasAudio and audioSupported inside video from the local decoder. It may record motionStart and motionEnd on split shots. Leave these fields to the editor. Use stable unique panel IDs. Multiple panels can reference the same file. Append prefixes new video paths and retains all existing panel IDs.
+- Use a complete ZIP for transfer. Timeline JSON requires corresponding media in the open project. See [the editing and compatibility guide](MIXED_MEDIA.md).
+
+Send a single ZIP to the creator. In KomaFlow choose **Import → Open / Replace Project** for a standalone episode or **Append to Current Project** for a continuation. The creator can use **Save** or **Export → Episode ZIP** after checking the project. Keep production assets out of the public GitHub repository.
 
 ## Package layout
 

@@ -1,5 +1,9 @@
 # Video export
 
+## Mixed-media sources
+
+See [Mixed media](MIXED_MEDIA.md) and [the manifest specification](EPISODE_FORMAT.md). Both offline modes sample video by presentation time through the same drawing pipeline used for still panels. Source sound enters the master mixer. Fast Export 2.0 avoids static reuse on footage and blends involving footage. The real-time recorder remains sensitive to decode speed. The output codec probe is independent of input codec support.
+
 See [Fast Export 2.0, save performance and rollback](PERFORMANCE.md) for the optimized mode, measured results and remaining limits. The original Fast Export path remains selectable.
 
 Open **Export** in the hosted studio. Fast Export shows the format detected for the current mix. Select the picture size and frame rate, then tap **Fast Export**. Progress counts encoded frames and shows average speed and approximate remaining seconds. Keep Chrome visible and the screen awake. Cancel discards the partial movie. The exporter pauses playback and leaves the project, panel durations, saved settings and edit position alone.

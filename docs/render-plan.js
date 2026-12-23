@@ -26,7 +26,7 @@ const RenderPlan=(()=>{
       const moving=['zoom','x','y'].some(k=>camera.start?.[k]!==camera.end?.[k]) ||
         !!(fx?.shake || fx==='shake' || fx?.flash || fx==='flash');
       // GIF and SVG may have their own time base. Never reuse their output.
-      const stable=/^data:image\/(png|jpeg|webp);base64,/i.test(p.image);
+      const stable=!p.video && /^data:image\/(png|jpeg|webp);base64,/i.test(p.image);
       visuals.push({moving,stable,image:p.image,settings:JSON.stringify([
         p.durationSec,camera,p.fit,p.bubbles,p.fx,p.transition,p.dialogue,p.audioCues
       ])});

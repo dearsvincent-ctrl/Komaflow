@@ -1,5 +1,9 @@
 # Approved priorities
 
+## Hybrid NEXUS production
+
+Mixed video and artwork editing is implemented. The next acceptance check is a copy of a real Android project with an externally supplied shot. Confirm provider selection, transition playback, source mute, absolute and anchored sound, trim and split, restoration, device memory and sustained export. Keep generation outside the editor. No cloud or AI integration is planned.
+
 ## Backup and recovery
 
 Validate browser storage, recovery after process termination, multi-file selection and downloaded sets on physical Android with a copy of the production episode. Keep manual saves separate from draft rotation. Preserve exact timing, native media and old ZIP readers. Monitor long audio decode memory and real-world mobile file limits.

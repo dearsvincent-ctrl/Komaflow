@@ -159,10 +159,11 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw, 
   }
   function active() {
     const a=project().audio;
-    if (!a) return [];
+    const footage=KomaVideo.sound(project());
+    if (!a) return footage;
     const solo=a.tracks.some(t=>t.solo);
     const audible=new Set(a.tracks.filter(t=>!t.mute && (!solo||t.solo) && t.volume>0).map(t=>t.id));
-    return a.clips.filter(c=>audible.has(c.trackId) && c.volume>0 && start(c)<length());
+    return a.clips.filter(c=>audible.has(c.trackId) && c.volume>0 && start(c)<length()).concat(solo?[]:footage);
   }
   // Schedule the remaining part of an envelope, including the exact value at a mid-fade seek.
   function automate(param,points,from,when) {
@@ -191,7 +192,7 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw, 
   // Same signal path for playback, recording and sample-aligned offline blocks.
   async function prepare(from,record=false,block=null) {
     if (!block) document.querySelectorAll('audio').forEach(el=>el.pause());
-    const a=project().audio;
+    const a=project().audio||defaults();
     const end=Math.min(length(),block ? from+block.frames/block.rate : Infinity);
     const all=block?.clips || active();
     const clips=all.filter(c=>start(c)+c.durationSec>from && start(c)<end);
@@ -206,12 +207,18 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw, 
     const jobs=clips.map(c=>({c,t:start(c)})).sort((x,y)=>x.t-y.t);
     const held=new Map(), nodes=new Set();
     for (const {c} of jobs) {
+      if (c[KomaVideo.source]) continue;
       const duration=peaks.get(c.file)?.duration;
       if (!duration) throw Error('Cannot play '+c.file+'. Replace or mute this clip in Audio.');
       if (c.offsetSec+c.durationSec>duration+.01)
         throw Error('Clip exceeds '+c.file+'. Shorten or replace it in Audio.');
     }
-    async function acquire(file) {
+    async function acquire(c) {
+      if (c[KomaVideo.source]) {
+        if (!held.has(c)) held.set(c,{pcm:await KomaVideo.pcm(project(),c,block?.signal),uses:0});
+        return held.get(c);
+      }
+      const file=c.file;
       if (!held.has(file)) held.set(file,{pcm:await buffer(file),uses:0});
       return held.get(file);
     }
@@ -219,15 +226,16 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw, 
     for (const {c,t} of jobs) {
       if (t>from+horizon) break;
       block?.signal.throwIfAborted();
-      await acquire(c.file);
+      await acquire(c);
     }
     const output=record ? ctx.createMediaStreamDestination() : ctx.destination;
     const master=ctx.createGain(), limiter=ctx.createWaveShaper();
     master.gain.value=a.master;
     // Unity through the quiet range, smooth saturation below digital full scale.
+    // Reserve headroom for peaks reconstructed by lossy codecs after encoding.
     limiter.curve=Float32Array.from({length:4097},(_,i)=>{
       const x=i/2048-1;
-      return Math.abs(x)<=.75 ? x : Math.sign(x)*(.75+.21*Math.tanh((Math.abs(x)-.75)/.21));
+      return Math.abs(x)<=.75 ? x : Math.sign(x)*(.75+.09*Math.tanh((Math.abs(x)-.75)/.09));
     });
     master.connect(limiter).connect(output);
     const buses=new Map();
@@ -255,14 +263,14 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw, 
     function schedule({c,t},entry) {
       const source=ctx.createBufferSource(), gain=ctx.createGain();
       source.buffer=entry.pcm;
-      source.connect(gain).connect(buses.get(c.trackId).bus);
+      source.connect(gain).connect(c[KomaVideo.source]?master:buses.get(c.trackId).bus);
       entry.uses++;
       nodes.add(source);
       source.onended=()=>{
         nodes.delete(source);
         source.disconnect();
         gain.disconnect();
-        if (!--entry.uses) held.delete(c.file);
+        if (!--entry.uses) held.delete(c[KomaVideo.source]?c:c.file);
       };
       const skip=Math.max(0,from-t);
       const when=origin+Math.max(0,t-from);
@@ -270,14 +278,16 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw, 
       if (c.fadeIn) points.push([c.fadeIn,c.volume]);
       if (c.fadeOut) points.push([c.durationSec-c.fadeOut,c.volume],[c.durationSec,0]);
       automate(gain.gain,points,skip,when);
-      source.start(when,c.offsetSec+skip,Math.min(c.durationSec,end-t)-skip);
+      const speed=c[KomaVideo.source]?.speed||1;
+      source.playbackRate.value=speed;
+      source.start(when,c.offsetSec+skip*speed,(Math.min(c.durationSec,end-t)-skip)*speed);
     }
     let index=0;
     async function pump() {
       try {
         while (!closed && index<jobs.length && jobs[index].t<=graphNow()+horizon) {
           const job=jobs[index++];
-          const entry=await acquire(job.c.file);
+          const entry=await acquire(job.c);
           if (closed) return;
           if (graphNow()>job.t+.04) throw Error('Audio decoding fell behind. Shorten the source files and retry.');
           schedule(job,entry);
@@ -295,7 +305,7 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw, 
         }
         while (index<jobs.length && jobs[index].t<=from+horizon) {
           const job=jobs[index++];
-          schedule(job,held.get(job.c.file));
+          schedule(job,held.get(job.c[KomaVideo.source]?job.c:job.c.file));
         }
         if (index<jobs.length) timer=setTimeout(pump,250);
       },
@@ -611,6 +621,7 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw, 
   $('fitNarration').onclick=()=>{
     stop();
     const c=clip(),p=project().panels.find(v=>v.id===c.panelId);
+    if (p?.video) return toast('Use video trim or speed in Edit to change this duration.');
     if (!p) return toast('Anchor narration to a panel first.');
     const voices=mix().tracks.filter(t=>t.kind==='narration');
     const end=Math.max(...mix().clips.filter(v=>v.panelId===p.id && voices.some(t=>t.id===v.trackId)).map(v=>v.startSec+v.durationSec));
@@ -673,7 +684,7 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw, 
   function offlineMix() {
     const clips=active();
     if (!clips.length) return null;
-    const curve=duckCurve(clips,project().audio);
+    const curve=duckCurve(clips,project().audio||defaults());
     return async (offset,frames,rate,signal)=>{
       const session=await prepare(offset/rate,false,{frames,rate,signal,clips,curve});
       if (!session) return null; // Emit silence in gaps to keep encoder timestamps continuous.
@@ -684,5 +695,5 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw, 
       } finally { session.close(); }
     };
   }
-  return {hasLockedAnchor,rebuild,timeline:()=>timeline,prepare,offlineMix,hasAudio:()=>active().length>0,validate,importCues,reset,render,tick,detach,panelStart,length};
+  return {snapped,hasLockedAnchor,rebuild,timeline:()=>timeline,prepare,offlineMix,hasAudio:()=>active().length>0,validate,importCues,reset,render,tick,detach,panelStart,length};
 }

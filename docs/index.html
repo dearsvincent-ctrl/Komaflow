@@ -210,7 +210,8 @@
             <span>+ Add Images</span>
             <input id="addImagesInput" type="file" accept="image/*" multiple />
           </label>
-          <button class="btn" id="addBlankBtn" type="button">+ Blank Panel</button>
+          <label class="btn">+ Video<input type="file" id="videoFiles" accept="video/mp4,video/webm,.mp4,.webm" multiple></label>
+          <button class="btn" id="addBlankBtn" type="button">+ Blank</button>
         </div>
         <div class="row hidden" id="orderBar">
           <button class="btn" id="openActions">Move / insert</button>
@@ -222,6 +223,35 @@
 
       <section id="tab-edit" class="hidden">
         <div class="row"><button class="btn" data-undo disabled>Undo edit</button><button class="btn" data-redo disabled>Redo edit</button></div>
+        <div class="card" id="stillBlend" hidden>
+          <h3>From previous video</h3>
+          <div class="row">
+            <label class="field">Incoming<select id="stillTransition"><option value="cut">Cut</option><option value="crossfade">Crossfade</option><option value="dissolve">Dissolve</option><option value="fade">Fade</option></select></label>
+            <label class="field">Blend (s)<input type="number" min="0" step="any" id="stillSeconds"></label>
+          </div>
+          <button class="btn" id="applyBlend">Apply transition</button>
+        </div>
+        <div class="card" id="videoTools" hidden>
+          <h3>Video clip</h3>
+          <p id="videoInfo" style="overflow-wrap:anywhere"></p>
+          <div class="row">
+            <label class="field">Source in (s)<input type="number" min="0" step="any" id="videoIn"></label>
+            <label class="field">Source out (s)<input type="number" min="0" step="any" id="videoOut"></label>
+          </div>
+          <div class="row">
+            <label class="field">Speed ×<input type="number" min=".25" max="4" step="any" id="videoSpeed"></label>
+            <label class="field">Volume %<input type="number" min="0" max="200" step="any" id="videoVolume"></label>
+          </div>
+          <label><input type="checkbox" id="videoMute"> Mute original audio</label>
+          <div class="row">
+            <label class="field">Incoming<select id="videoTransition"><option value="cut">Cut</option><option value="fade">Fade</option><option value="crossfade">Crossfade</option><option value="dissolve">Dissolve</option></select></label>
+            <label class="field">Blend (s)<input type="number" min="0" step="any" id="blendSeconds"></label>
+          </div>
+          <p>Trim and speed move later panels. Absolute audio stays at its timestamp. Speed also changes source pitch.</p>
+          <button class="btn btn-primary" id="applyVideo">Apply video settings</button>
+          <label class="field">Split at elapsed clip time (s)<input type="number" min="0" step="any" id="videoCut"></label>
+          <div class="row"><button class="btn" id="cutAtPlayhead">Use playhead</button><button class="btn" id="splitVideo">Split clip</button></div>
+        </div>
         <div class="card">
           <h3>Current Panel</h3>
           <div class="row">
@@ -522,6 +552,8 @@
   <script src="./render-plan.js"></script>
   <script src="./fast-export.js"></script>
   <script src="./panel-order.js"></script>
+  <script src="./vendor/mediabunny.js"></script>
+  <script src="./video.js"></script>
   <script src="./media.js"></script>
   <script src="./zip-assets.js"></script>
   <script src="./local-save.js"></script>
@@ -729,7 +761,7 @@
           return cached;
         }
         const im = new Image();
-        im.onload = () => { if (!playing && project.panels[currentIndex]?.image === src) drawPanel(currentIndex, scrub.value/100); };
+        im.onload = () => { if (!playing && !capturing && project.panels[currentIndex]?.image === src) drawPanel(currentIndex, scrub.value/100); };
         im.src = src;
         imgCache.set(src, im);
         if (imgCache.size>3) imgCache.delete(imgCache.keys().next().value);
@@ -799,8 +831,36 @@
         }
         subtitles(ctx,time??(studio.panelStart(index)+seconds));
       }
+      const preview=KomaVideo.reader();
+      let capturing=false;
+      let pending=Promise.resolve(),drawId=0;
+      function movingAt(index,part) {
+        const p=project.panels[index];
+        return p?.video || (project.panels[index-1]?.video && p?.transition?.durationSec>part*p.durationSec);
+      }
+      function show(index,part,t) {
+        const id=++drawId,still=i=>getImg(project.panels[i]?.image);
+        if (!movingAt(index,part)) {
+          preview.close();
+          paint(ctx,index,part,still,t);
+          return;
+        }
+        const task=pending.then(async()=>{
+          if (id!==drawId) return;
+          const previous=project.panels[index-1],tr=project.panels[index]?.transition;
+          if (previous?.image && !previous.video && tr?.durationSec>part*project.panels[index].durationSec) {
+            const im=still(index-1);
+            if (!im.naturalWidth) await im.decode();
+            if (id!==drawId) return;
+          }
+          const source=await preview.at(project,index,part,still);
+          if (id===drawId) paint(ctx,index,part,source,t);
+        }).catch(e=>{if (id===drawId) throw e;});
+        pending=task.catch(()=>{});
+        return task;
+      }
       function drawPanel(index,progress) {
-        paint(ctx,index,progress,i=>getImg(project.panels[i]?.image));
+        show(index,progress)?.catch(e=>failure('Video preview failed',e));
       }
       function paintPanel(ctx,index,progress,im) {
         const p = project.panels[index];
@@ -817,6 +877,10 @@
         const eY = p.camera?.end?.y ?? sY;
 
         const seconds = progress * p.durationSec;
+        if (p.video) {
+          const a=p.video.motionStart??0,b=p.video.motionEnd??1;
+          progress=a+progress*(b-a);
+        }
         if(p.camera?.easing === "ease-in-out") progress=progress*progress*(3-2*progress);
         const zoom = sZoom + (eZoom - sZoom) * progress;
         const ox = (sX + (eX - sX) * progress) * canvas.width;
@@ -913,7 +977,7 @@
           const meta=document.createElement('div');
           meta.className='panel-meta';
           const title=/^Panel \d+$/.test(p.title) ? 'Panel '+(idx+1) : (idx+1)+'. '+p.title;
-          meta.textContent=title+' · '+(p.image?p.durationSec+'s':'Missing image');
+          meta.textContent=(p.video?'▶ ':'')+title+' · '+(p.image?p.durationSec+'s':'Missing image');
           card.append(thumb,meta);
           ordering.handle(card,idx);
           card.onclick = () => {
@@ -929,6 +993,7 @@
       }
 
       function syncEditor(resetTime=true) {
+        syncVideo(project.panels[currentIndex]);
         if (resetTime) {
           position=studio.panelStart(currentIndex);
           studio.tick(position,true);
@@ -1189,6 +1254,114 @@
         };
       }
       for (const id of ['addImagesInput','batchImagesInput']) picker(id,'Upload failed',handleImageFiles);
+      // A clip is one ordinary ordered panel. Its file is shared across splits.
+      picker('videoFiles','Video import failed',async list=>{
+        const files=[...(project.packageFiles||[])],added=[];
+        const names=new Set(files.map(f=>pathKey(f.path)));
+        for (const file of list) {
+          const ext=file.type==='video/webm'?'webm':file.type==='video/mp4'?'mp4':file.name.split('.').pop().toLowerCase();
+          if (!['mp4','webm'].includes(ext)) throw Error('Choose MP4 or WebM footage.');
+          let name=file.name.replace(/[\\/]/g,'_');
+          if (!/\.(mp4|webm)$/i.test(name)) name+='.'+ext;
+          let path='video/'+name,n=1;
+          while (names.has(pathKey(path))) path='video/'+n+++'-'+name;
+          names.add(pathKey(path));
+          files.push({path,data:MediaStore.link(file.slice(0,file.size,'video/'+ext))});
+          const p={video:{file:path},title:file.name,camera:{start:{zoom:1},end:{zoom:1}}};
+          await KomaVideo.resolve(p,files);
+          added.push(p);
+        }
+        currentIndex=project.panels.length;
+        project.packageFiles=files;
+        project.unassigned??=[];
+        added.forEach(appendImage);
+        refresh();
+        report(added.length+' video clips added. Use Move / insert to reposition or Edit to trim.');
+      });
+      function syncVideo(p) {
+        const v=p?.video;
+        byId('videoTools').hidden=!v;
+        byId('editDuration').disabled=!!v;
+        byId('replaceImageInput').parentElement.hidden=!!v;
+        byId('stillBlend').hidden=!!v || !project.panels[currentIndex-1]?.video;
+        byId('stillTransition').value=p?.transition?.type||'cut';
+        byId('stillSeconds').value=p?.transition?.durationSec||.25;
+        if (!v) return;
+        byId('videoInfo').textContent=v.file+' · '+v.duration+' s · '+
+          (!v.hasAudio?'Silent video':v.audioSupported?'Source sound available':'Source audio unsupported. Mute to play.');
+        for (const [id,n] of Object.entries({videoIn:v.inSec,videoOut:v.outSec,videoSpeed:v.speed,videoVolume:v.volume*100}))
+          byId(id).value=n;
+        byId('videoMute').checked=v.mute;
+        byId('videoCut').value=p.durationSec/2;
+        byId('videoTransition').value=p.transition?.type||'cut';
+        byId('blendSeconds').value=p.transition?.durationSec||.25;
+      }
+      function transition(p,type,seconds,duration) {
+        if (type && (type!==(p.transition?.type||'cut') || seconds!==(p.transition?.durationSec||.25))) {
+          if (type!=='cut' && !(seconds>0 && seconds<=duration)) throw Error('Transition must fit inside this panel.');
+          p.transition={...p.transition,type,durationSec:type==='cut'?0:seconds};
+        }
+      }
+      byId('applyBlend').onclick=()=>busy('Transition failed',async()=>{
+        const p=project.panels[currentIndex];
+        transition(p,byId('stillTransition').value,byId('stillSeconds').valueAsNumber,p.durationSec);
+        refresh();
+      });
+      byId('applyVideo').onclick=()=>busy('Video edit failed',async()=>{
+        const p=project.panels[currentIndex];
+        const v={...p.video,inSec:byId('videoIn').valueAsNumber,outSec:byId('videoOut').valueAsNumber,
+          speed:byId('videoSpeed').valueAsNumber,volume:byId('videoVolume').valueAsNumber/100,mute:byId('videoMute').checked};
+        KomaVideo.validate(v);
+        const changed=['speed','inSec','outSec'].some(k=>v[k]!==p.video[k]);
+        const durationSec=changed?KomaVideo.length(v):p.durationSec;
+        const image=v.inSec===p.video.inSec?p.image:await KomaVideo.thumbnail(KomaVideo.fileFor(project.packageFiles,v.file),v);
+        transition(p,byId('videoTransition').value,byId('blendSeconds').valueAsNumber,durationSec);
+        Object.assign(p,{video:v,image,durationSec});
+        refresh();
+        toast(changed?'Duration updated. Later panels follow. Absolute sound stays in place.':'Video updated');
+      });
+      byId('cutAtPlayhead').onclick=()=>{
+        stopPlay();
+        const t=studio.snapped(position);
+        byId('videoCut').value=EpisodeTime.add(t,-studio.panelStart(currentIndex));
+      };
+      byId('splitVideo').onclick=()=>busy('Split failed',async()=>{
+        const p=project.panels[currentIndex],cut=byId('videoCut').valueAsNumber,old=p.durationSec;
+        if (!(cut>0 && cut<old)) throw Error('Enter an elapsed time strictly inside the clip.');
+        const v=p.video,mid=EpisodeTime.add(v.inSec,cut*v.speed);
+        const left={...v,outSec:mid},right={...v,inSec:mid};
+        KomaVideo.validate(left);
+        KomaVideo.validate(right);
+        const following=(project.audio?.clips||[]).filter(c=>c.panelId===p.id && c.startSec>=cut);
+        if (following.some(c=>c.locked || project.audio.tracks.find(t=>t.id===c.trackId)?.locked))
+          throw Error('Unlock audio anchored after this cut before splitting.');
+        if (p.transition?.type!=='cut' && cut<p.transition?.durationSec)
+          throw Error('Split after the incoming transition finishes.');
+        const image=await KomaVideo.thumbnail(KomaVideo.fileFor(project.packageFiles,v.file),right);
+        const a=v.motionStart??0,b=v.motionEnd??1;
+        left.motionEnd=right.motionStart=a+(b-a)*cut/old;
+        const rest=structuredClone({...p,image:null});
+        delete rest.id;
+        const next=makePanel({...rest,image,video:right,durationSec:EpisodeTime.add(old,-cut),
+          transition:{type:'cut',durationSec:0},title:p.title+' (2)'});
+        next.bubbles=rest.bubbles.filter(b=>(b.endSec??Infinity)>cut).map(b=>({...b,
+          startSec:Math.max(0,EpisodeTime.add(b.startSec||0,-cut)),
+          ...(b.endSec==null?{}:{endSec:EpisodeTime.add(b.endSec,-cut)})}));
+        for (const field of ['narration','audioCues']) if (Array.isArray(p[field])) {
+          next[field]=p[field].filter(c=>c.startSec>=cut).map(c=>({...c,startSec:EpisodeTime.add(c.startSec,-cut)}));
+          p[field]=p[field].filter(c=>!(c.startSec>=cut));
+        }
+        for (const c of following) {c.panelId=next.id;c.startSec=EpisodeTime.add(c.startSec,-cut);}
+        p.bubbles=p.bubbles.filter(b=>(b.startSec||0)<cut);
+        p.durationSec=cut;
+        p.video=left;
+        project.panels.splice(++currentIndex,0,next);
+        project.panels.forEach((p,i)=>p.order=i+1);
+        ordering.reset();
+        refresh();
+        toast('Split at '+cut+' s. Both clips share the original file.');
+      });
+
       picker('replaceImageInput','Replacement failed',async ([file])=>{
         const panel = project.panels[currentIndex];
         if (!panel) throw Error('Select or add a panel first.');
@@ -1206,6 +1379,12 @@
         if (data.panels.some(p=>!p || typeof p !== 'object' || Array.isArray(p)))
           throw Error('Each panel must be a JSON object.');
         const incoming = data.panels.slice();
+        const videoMetadata=new Map();
+        const media=restore?data.packageFiles:pack?.extras??project.packageFiles;
+        for (let i=0;i<incoming.length;i++) if (incoming[i].video) {
+          const p=incoming[i]={...incoming[i]};
+          await KomaVideo.resolve(p,media||[],videoMetadata);
+        }
         if (!restore) incoming.sort((a,b)=>(a.order??a.index??0)-(b.order??b.index??0));
         const panels = incoming.map((p,i)=>{
           const ref = reference(p);
@@ -1229,7 +1408,7 @@
           await validateImage(q.image);
         }
         if (!restore) {
-          const old = [...project.panels.filter(p=>p.image),...(project.unassigned||[])];
+          const old = [...project.panels.filter(p=>p.image && !p.video),...(project.unassigned||[])];
           const candidates = append ? [pack.images] : pack ? [pack.images,old] : [old];
           for (const sources of candidates) {
             const {matches,used} = matchSlots(panels.filter(p=>!p.image),sources);
@@ -1242,10 +1421,15 @@
           }
         }
         const missing = panels.filter(p=>!p.image).length;
+        if (!append && !restore && !pack && project.panels.length &&
+            (project.panels.some(p=>p.video) || panels.some(p=>p.video)) &&
+            !confirm('Replace the mixed timeline with this manifest? Only video clips referenced by the new manifest will appear. A safety copy will be kept.')) return;
         if (!append && pack && project.panels.length && !confirm('Open this ZIP as a new episode? Current artwork will be kept, but unsaved scene edits and other package files will be replaced.')) return;
         let next = restore ? {...data,panels} : {...(pack ? {} : project),...data,panels,
           width:data.width,height:data.height,
           sourceManifest:data,unassigned,packageFiles};
+        // Mixer edits must never mutate the original manifest shared by undo snapshots.
+        if (!restore && data.audio) next.audio=structuredClone(data.audio);
         if (!restore && !pack && !data.audio && !project.audio?.clips.length) delete next.audio;
         if (!restore && !pack && !data.audio && project.audio?.clips.length) {
           next.audio=structuredClone(project.audio);
@@ -1335,7 +1519,7 @@
           if (!extraTypes.has(item.path) && item.file.type.startsWith('image/')) {
             images.push({assetPath:item.path,image:await readImage(item.file,native)});
           } else {
-            extras.push({path:item.path,data:await readFile(item.file,native?'native':'data')});
+            extras.push({path:item.path,data:await readFile(item.file,native||/\.(mp4|webm)$/i.test(item.path)?'native':'data')});
           }
         }
         if (data.komaflowBackup===1) {
@@ -1358,7 +1542,12 @@
               (data.packageFiles?.length||0)!==files.size || data.packageFiles?.some(f=>!files.has(f.path)))
             throw Error('Open the matching project first. Panel IDs, artwork paths and library paths must match.');
           if (!confirm('Apply timeline settings, panel order and audio edits to the current media? Check that the artwork and recordings match. A safety copy will be saved.')) return;
-          const panels=data.panels.map(p=>({...byPanel.get(p.id),...p,image:byPanel.get(p.id).image}));
+          const panels=data.panels.map(p=>{
+            const current=byPanel.get(p.id);
+            if (p.video?.file!==current.video?.file) throw Error('Video paths must match the current clips.');
+            const image=p.video && p.video.inSec!==current.video.inSec?null:current.image;
+            return {...current,...p,image};
+          });
           const next={...project,panels,audio:data.audio,subtitles:data.subtitles};
           if (data.appendedEpisodes) next.appendedEpisodes=data.appendedEpisodes.map((a,i)=>({
             ...a,sourceManifest:project.appendedEpisodes?.[i]?.sourceManifest
@@ -1443,19 +1632,20 @@
           syncEditor(false);
         }
         scrub.value=progress*100;
-        paint(ctx,i,progress,id=>getImg(project.panels[id]?.image),position);
+        const drawing=show(i,progress,position);
         if (playing) getImg(project.panels[i+1]?.image);
         studio.tick(position,true);
+        return drawing;
       }
       function seekEpisode(t) {
         const resume=playing;
         stopPlay(false);
-        displayTime(t);
+        displayTime(t)?.catch(e=>failure('Seek failed',e));
         if (resume && t<studio.length()) play();
       }
       function stopPlay(capture=true) {
         if (capture && playing && clock) {
-          try { displayTime(clock()); } catch (error) { failure('Playback stopped',error); }
+          try { displayTime(clock())?.catch(e=>failure('Preview failed',e)); } catch (error) { failure('Playback stopped',error); }
         }
         generation++;
         playing=false;
@@ -1468,13 +1658,13 @@
       async function play() {
         if (playing) return stopPlay();
         if (!project.panels.length) return toast('Add panels first');
-        if (position>=studio.length()) displayTime(0);
+        if (position>=studio.length()) displayTime(0)?.catch(e=>failure('Restart failed',e));
         const token=++generation;
         const from=position;
         playing=true;
         byId('playBtn').textContent='Pause';
         try {
-          const [index]=locate(from);
+          const [index,part]=locate(from);
           const prepared=await studio.prepare(from);
           // Start the master clock only after the first visible image is ready.
           const img=getImg(project.panels[index]?.image);
@@ -1482,13 +1672,19 @@
           getImg(project.panels[index+1]?.image);
           if (token!==generation) { prepared?.close(); return; }
           session=prepared;
+          if (movingAt(index,part)) await show(index,part,from);
+          if (token!==generation) return;
           session?.begin();
           const origin=performance.now();
           clock=session?.now || (()=>from+(performance.now()-origin)/1000);
-          const frame=()=>{
+          const frame=async()=>{
             if (token!==generation) return;
-            try { displayTime(clock()); }
-            catch (err) { stopPlay(false); failure('Playback stopped',err); return; }
+            try {
+              const drawing=displayTime(clock());
+              if (drawing) await drawing;
+              if (token!==generation) return;
+            }
+            catch (err) { if (token===generation) {stopPlay(false);failure('Playback stopped',err);} return; }
             if (position>=studio.length()) return stopPlay(false);
             rafId=requestAnimationFrame(frame);
           };
@@ -1743,6 +1939,9 @@
           const config=await detectExport();
           if (!config) throw Error('No compatible encoder. Use real-time recording.');
           log('offline export',{codec:config.video.codec,acceleration:config.video.hardwareAcceleration,audio:config.audio?.codec});
+          // Do not compete with a paused preview for a hardware decoder.
+          ++drawId;
+          preview.close();
           const blob=await FastExport.render({config,scale:canvas.width/config.video.width,project,studio,paint,locate,captionLines,optimized,signal:controller.signal,
             progress(done,total,elapsed,stats) {
               const speed=done/elapsed || 0, pct=Math.floor(100*done/total);
@@ -1779,12 +1978,17 @@
         if (!project.panels.length || project.panels.some(p=>!p.image)) throw Error('Add all panel images first.');
         if (!canvas.captureStream || !window.MediaRecorder) throw Error('Recording unavailable. Open directly in Chrome.');
         status.textContent='Preparing picture and audio…';
+        const recording=KomaVideo.reader();
         const mix=await studio.prepare(0,true);
         let recorder,stream,interrupt;
         try {
           for (const p of project.panels.slice(0,2)) await getImg(p.image).decode();
           signal.throwIfAborted();
-          drawPanel(0,0);
+          capturing=true;
+          ++drawId;
+          preview.close();
+          paint(ctx,0,0,await recording.at(project,0,0,i=>getImg(project.panels[i]?.image)),0);
+          signal.throwIfAborted();
           stream=canvas.captureStream(30);
           if (mix) stream.addTrack(mix.stream.getAudioTracks()[0]);
           const codecs=mix ? ['video/webm;codecs=vp8,opus','video/webm','video/mp4',''] :
@@ -1808,14 +2012,17 @@
             mix?.begin();
             const origin=performance.now(),duration=studio.length();
             status.textContent=mix ? 'Recording picture and audio…' : 'Recording picture only…';
-            function step() {
+            async function step() {
               try {
                 if (recorder.state==='inactive') return;
                 const t=mix ? mix.now() : (performance.now()-origin)/1000;
                 const [index,part]=locate(t);
                 const image=getImg(project.panels[index].image);
                 if (!image.naturalWidth) throw Error('Artwork fell behind at panel '+(index+1)+'. Try Fast Export or smaller images.');
-                paint(ctx,index,part,id=>getImg(project.panels[id]?.image),t);
+                const source=await recording.at(project,index,part,id=>getImg(project.panels[id]?.image));
+                signal.throwIfAborted();
+                if (recorder.state==='inactive') return;
+                paint(ctx,index,part,source,t);
                 getImg(project.panels[index+1]?.image);
                 draws++;
                 if (t-last>.2) {
@@ -1845,6 +2052,8 @@
           cancelAnimationFrame(rafId);
           if (interrupt) document.removeEventListener('visibilitychange',interrupt);
           if (recorder && recorder.state !== 'inactive') recorder.stop();
+          capturing=false;
+          recording.close();
           mix?.close();
           stream?.getTracks().forEach(t=>t.stop());
           drawPanel(currentIndex,scrub.value/100);

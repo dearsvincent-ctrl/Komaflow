@@ -106,7 +106,7 @@ async function readEpisodeZip(file) {
   }
   if (manifest.size>32*1024*1024) throw Error('episode.json exceeds 32 MiB. Store media separately.');
   const text=decoder.decode(await (await unpack(manifest)).arrayBuffer());
-  const types = {jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',
+  const types = {mp4:'video/mp4',webm:'video/webm',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',
     avif:'image/avif',gif:'image/gif',mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',
     opus:'audio/ogg',m4a:'audio/mp4',aac:'audio/aac',flac:'audio/flac',vtt:'text/vtt',srt:'text/plain'};
   const paths = new Set();
@@ -322,6 +322,7 @@ async function appendEpisode(current,incoming,studio,pathKey) {
   const unassigned=incoming.unassigned || [];
   for (const p of [...panels,...unassigned]) {
     if (p.assetPath) p.assetPath=prefix(p.assetPath);
+    if (p.video) p.video={...p.video,file:prefix(p.video.file)};
     // Normalized panels still share cue arrays with their original source manifest.
     for (const field of ['narration','audioCues']) {
       if (Array.isArray(p[field])) p[field]=structuredClone(p[field]);
