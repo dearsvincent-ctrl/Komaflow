@@ -2,6 +2,10 @@
 
 ## Mixed-media panels
 
+[Release 7c184ff](https://github.com/dearsvincent-ctrl/Komaflow/commit/7c184ff) is [live](https://dearsvincent-ctrl.github.io/Komaflow/) after [Pages deployment 51459092250](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/51459092250). All 17 pre-existing hosted app, timing, editing and export checks passed, along with mixed media, restart and scale recovery. Use Fast Export 2.0 when supported. Physical Android and production footage are still awaiting device validation.
+
+Hosted Chromium 156 returned 120 frames in each four-second offline mixed render. The mixed recorder produced 121 frames. The 36-frame portrait case, invalid-video rollback, byte checks, append and anchored SFX passed. In the separate preview-clock fixture the recorder cut 51.33 and 42.79 ms before its tones. Offline sync tone errors were under 0.5 ms. AAC encoding tests used the FFmpeg adapter. Recorded stress peak reached 0.874, offline stress peaks reached 0.863. Scale recovery passed on 209, 500 and 1,000 generated still panels with audio, including the 69 MiB narration fixture.
+
 Local release checks passed for mixed and still-only projects, including cancelled saves, draft restart, the 209, 500 and 1,000 panel recovery fixtures, and synthetic ZIP64. The high panel counts apply to artwork and audio fixtures. The separate video projects were short generated clips.
 
 The working application accepts MP4 and WebM and mixes footage with static panels. Read [usage and known constraints](MIXED_MEDIA.md). The source checkpoint is e704c32. Test fixtures use temporary media, touch emulation and Linux Chromium, separate from physical Android acceptance.

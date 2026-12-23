@@ -2,6 +2,8 @@
 
 ## Mixed-media editing
 
+[Release 7c184ff](https://github.com/dearsvincent-ctrl/Komaflow/commit/7c184ff) is [live](https://dearsvincent-ctrl.github.io/Komaflow/) after [Pages deployment 51459092250](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/51459092250). All 17 pre-existing hosted app, timing, editing and export checks passed, along with mixed media, restart and scale recovery. Use Fast Export 2.0 when supported. Physical Android and production footage are still awaiting device validation.
+
 Start with [the editing guide](MIXED_MEDIA.md) and [the 1.1 example](EPISODE_FORMAT.md). Choose Panels → + Video, move the appended clip to its desired position using the grip, then use Edit → Apply video settings. Audio is enabled when present. Mute it for external narration. Use a complete ZIP and verify on a copy before production use. Timeline JSON cannot transport footage.
 
 The planner can provide standalone MP4 or WebM footage inside the episode ZIP. Keep original asset bytes and source manifests out of the public repository. No physical Android acceptance or real NEXUS footage was available. Recheck mixed media under Android thermal and storage limits. Before a rollback see the warning about thumbnails in MIXED_MEDIA.md.
