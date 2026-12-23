@@ -1,5 +1,13 @@
 # Approved priorities
 
+## Android-first, cross-platform architecture
+
+**Current priority.** Optimize and test on Android Chrome first. As features evolve, keep project management, timeline processing, media handling, animation, audio synchronization and rendering in a shared platform-independent engine. Separate responsive UI code from engine commands so touch, mouse and keyboard use the same editing behavior. Detect device capabilities and isolate platform APIs to avoid Android-specific dependencies and fixed hardware assumptions.
+
+**Portability checks.** Preserve compatibility with Windows, macOS and Linux. Test complete episode ZIPs in both directions between mobile and desktop. Compare media bytes, panel order and IDs, fractional timings, audio anchors and render settings after reopening. Keep manifests portable and distinguish timeline-only JSON from complete backups.
+
+**Future desktop options.** Allow expanded timelines, keyboard shortcuts, higher-resolution previews, larger projects and hardware-accelerated rendering without forking the engine or project format. Desktop redesign is deferred pending approval.
+
 ## Hybrid NEXUS production
 
 Mixed video and artwork editing is implemented. The next acceptance check is a copy of a real Android project with an externally supplied shot. Confirm provider selection, transition playback, source mute, absolute and anchored sound, trim and split, restoration, device memory and sustained export. Keep generation outside the editor. No cloud or AI integration is planned.

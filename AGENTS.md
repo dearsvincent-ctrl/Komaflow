@@ -1,5 +1,15 @@
 # KomaFlow development instructions
 
+## Android-first, cross-platform architecture
+
+- Prioritize Android Chrome for optimization and testing. Keep the production engine portable to Windows, macOS and Linux. Avoid unnecessary Android dependencies and hardcoded assumptions about screen size, input hardware, memory, storage or codecs.
+- Maintain one platform-independent core for project management, timeline processing, media handling, animation, audio synchronization and rendering. Keep editing rules, timing and render decisions independent of UI state. Isolate file access, storage, clocks, codecs and graphics backends behind interfaces. Detect capabilities at runtime and keep compatible fallbacks.
+- Keep the responsive UI separate from the engine. Route touch, mouse and keyboard actions through the same editing commands so they produce identical project changes. Keep layout and preview preferences separate from production settings.
+- Keep project formats portable and backward compatible. Use stable IDs and package-relative media paths. Exclude device paths, temporary URLs and hardware requirements from portable files. Check that complete backups reopen across environments with original media, timing, audio anchors and render settings intact.
+- Leave room for expanded timelines, keyboard shortcuts, higher-resolution previews, larger projects and hardware-accelerated rendering through the shared engine. Defer desktop redesign until explicitly approved.
+
+## Development and release practices
+
 - Use Git and the dedicated KomaFlow repository only. Never use or modify Kinetic-stickman. Confirm the GitHub repository name and URL with the owner before deployment.
 - Preserve the original application in Git before editing it. Inspect the complete source and reproduce failures before changing behavior.
 - Prioritize stability on Android Chrome. Preserve the mobile interface and working features. Obtain approval before removing features. Avoid redesigns, paid APIs and unnecessary dependencies.
