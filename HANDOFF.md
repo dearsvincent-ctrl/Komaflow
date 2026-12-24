@@ -1,5 +1,11 @@
 # KomaFlow handoff
 
+## MP4 compatibility
+
+Use [Repair MP4](https://dearsvincent-ctrl.github.io/Komaflow/repair.html) directly or from Export. Choose the old completed KomaFlow MP4 and download the new copy. No need to open the project or re-render. Verify recognition on Android before discarding any files. Keep original exports private. See [EXPORT.md](EXPORT.md) for supported layouts and diagnostics.
+
+Rollback reference is `692a301` on the local branch `stable-before-mp4-repair`. Reverting the application change restores the old fragmented output and removes the utility. Keep the working repair page available when mitigating any new exporter issues. No project schema or storage changes.
+
 ## Independent production sequences
 
 [Build b5fcd11](https://github.com/dearsvincent-ctrl/Komaflow/commit/b5fcd11) is [live](https://dearsvincent-ctrl.github.io/Komaflow/) after [Pages run 51532251949](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/51532251949). Fresh Chromium 156 profiles on the hosted site passed the sequence suite, Pages, mixed media, app audit, timing, editing, audio, render cache, export, restart and 209/500/1,000-panel recovery checks. The hosted sequence export matched the local frame count and onset bound. The separate browser recorder clock test showed picture cuts 41.33 and 31.79 ms ahead of the tones. Prefer Fast Export 2.0 for precise cuts. Physical Android acceptance is pending.

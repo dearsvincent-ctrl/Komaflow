@@ -1,5 +1,9 @@
 # Approved priorities
 
+## Critical MP4 compatibility
+
+Verify the new progressive exports and repaired legacy downloads in physical Android MediaStore, Files, Chrome's picker and YouTube. Use a private synthetic test file with owner authorization before any upload. Compare gallery duration, playback at both sequence boundaries and the last audio cue. Keep the original download and production untouched.
+
 ## Independent production sequences
 
 The editor supports optional Intro and Outro timelines, reusable ZIP templates and combined preview and export. Keep NEXUS Chapter One separate from test data. Next verify long-session memory, background and resume, sequence switching, join timing, video sound and backup recovery on physical Android Chrome with disposable footage. Preserve Main timing through every operation.

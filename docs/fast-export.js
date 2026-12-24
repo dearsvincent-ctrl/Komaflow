@@ -33,7 +33,18 @@ const FastExport=(()=>{
       pages[i]=new Blob([old.slice(0,offset),new Uint8Array(Math.max(0,offset-old.size)),
         data,old.slice(offset+data.byteLength)]);
     }});
-    return {target,finish:type=>new Blob(pages,{type})};
+    return {target,finish(type) {
+      // Reserved fast-start space can span untouched pages. Preserve absolute
+      // file offsets even when the writer only emits the free box header.
+      const parts=[];
+      for (let i=0;i<pages.length;i++) {
+        const page=pages[i];
+        if (page) parts.push(page);
+        const gap=chunkSize-(page?.size||0);
+        if (gap && i<pages.length-1) parts.push(new Blob([new Uint8Array(gap)]));
+      }
+      return new Blob(parts,{type});
+    }};
   }
 
   class CacheError extends Error {}
@@ -53,10 +64,14 @@ const FastExport=(()=>{
     const stats={decodeMs:0,paintMs:0,mixMs:0,queueMs:0,muxMs:0,draws:0,reused:0,hits:0,stage:'Rendering'};
     const mix=studio.offlineMix();
     const sink=output(lib);
+    // Reserve a front index, stream mdat and backfill moov after both
+    // encoders flush. AAC-LC has 1024 samples per packet plus possible priming.
+    const fastStart={expectedVideoChunks:total,
+      ...(audio?{expectedAudioChunks:Math.ceil(duration*rate/1024)+8}:{})};
     const mux=new lib.Muxer({target:sink.target,
       video:{codec:mp4?'avc':'V_VP8',width,height,frameRate:fps},
       ...(audio?{audio:{codec:mp4?'aac':'A_OPUS',sampleRate:rate,numberOfChannels:2}}:{}),
-      firstTimestampBehavior:'offset',...(mp4?{fastStart:'fragmented'}:{})});
+      firstTimestampBehavior:'offset',...(mp4?{fastStart}:{})});
     const canvas=document.createElement('canvas');
     canvas.width=width;
     canvas.height=height;

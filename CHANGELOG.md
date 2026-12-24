@@ -1,5 +1,11 @@
 # Change history
 
+## MP4 export compatibility and repair
+
+- Changed both offline MP4 exporters from fragmented to progressive fast-start output. Fixed Blob page padding for reserved header space.
+- Added a standalone local repair page for completed legacy Fast Export MP4s. It rebuilds the index from fragment metadata and copies original encoded media using file slices. Added an Export tab link.
+- Added synthetic long-form, audio, silent and malformed-file checks. See [the MP4 investigation](EXPORT.md).
+
 ## Independent Intro and Outro
 
 - Added optional zero-based editors, runtime overview, template ZIPs, duplication, cuts, fades through black and optional audio tails.

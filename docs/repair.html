@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Repair MP4 · KomaFlow</title>
+  <style>
+    :root {color-scheme:dark;font:16px/1.5 system-ui;background:#101218;color:#f1f5f9}
+    main {max-width:30rem;margin:5vh auto;padding:1rem}
+    p {color:#cbd5e1}
+    a {color:#a5b4fc}
+    section {background:#181c24;padding:1rem;border:1px solid #374151;border-radius:16px}
+    label,button,#save {display:block;box-sizing:border-box;text-align:center;width:100%;border:none;
+      font:inherit;padding:.8rem;border-radius:10px;background:#5742be;color:white;cursor:pointer;text-decoration:none}
+    label {position:relative}
+    input {position:absolute;inset:0;opacity:0;width:100%;height:100%}
+    label:focus-within {outline:2px solid white}
+    progress {width:100%;margin:1rem 0}
+    #status {overflow-wrap:anywhere}
+    [hidden] {display:none!important}
+  </style>
+</head>
+<body>
+  <main>
+    <strong>KomaFlow</strong>
+    <h1>Repair MP4</h1>
+    <p>Choose an older KomaFlow Fast Export MP4 that plays but shows 00:00. This rebuilds its index locally and keeps the original video and audio. No project or upload needed.</p>
+    <section>
+      <label id="choose">Choose MP4<input type="file" id="repairFile" accept=".mp4,video/mp4,*/*"></label>
+      <progress id="meter" max="1" hidden></progress>
+      <button id="cancel" hidden>Cancel</button>
+      <p role="status" id="status">Supports completed fragmented H.264 files with or without AAC audio.</p>
+      <a id="save" hidden>Download repaired MP4</a>
+    </section>
+    <p>Keep this page open until the download finishes. Keep your original until you’ve checked the new file in Android’s picker.</p>
+    <a href="./">Open KomaFlow</a>
+  </main>
+  <script src="./mp4-repair.js"></script>
+  <script>
+    const $=id=>document.getElementById(id);
+    const input=$('repairFile'),save=$('save'),meter=$('meter'),message=$('status');
+    input.onchange=async()=>{
+      const file=input.files[0];
+      if (!file) return;
+      input.value='';
+      if (save.href) URL.revokeObjectURL(save.href);
+      save.removeAttribute('href');
+      save.hidden=$('choose').hidden=true;
+      meter.hidden=$('cancel').hidden=false;
+      meter.value=0;
+      const controller=new AbortController();
+      $('cancel').onclick=()=>controller.abort();
+      message.textContent='Checking '+file.name+'…';
+      try {
+        const result=await MP4Repair.repair(file,controller.signal,fraction=>{
+          meter.value=fraction;
+          message.textContent='Rebuilding sample tables · '+Math.floor(100*fraction)+'%';
+        });
+        save.download=file.name.replace(/\.mp4$/i,'')+'-repaired.mp4';
+        save.href=URL.createObjectURL(result.fileOut);
+        save.hidden=false;
+        message.textContent='Ready · '+result.seconds+' seconds · H.264'+(result.tracks===2?' + AAC':'')+' · '+save.download;
+      } catch(e) {
+        message.textContent=controller.signal.aborted?'Cancelled. Original unchanged.':
+          'Repair stopped. '+e.message+' Original unchanged.';
+      } finally {
+        $('choose').hidden=false;
+        meter.hidden=$('cancel').hidden=true;
+      }
+    };
+  </script>
+</body>
+</html>

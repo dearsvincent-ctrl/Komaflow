@@ -1,5 +1,21 @@
 # Video export
 
+## Repair an existing MP4
+
+Open [Repair MP4](https://dearsvincent-ctrl.github.io/Komaflow/repair.html) directly in Chrome or use **Export → Repair MP4**. Choose the original downloaded MP4. When its duration appears, tap **Download repaired MP4**. Keep that page open until the download finishes. Select the new `-repaired.mp4` in the picker. Keep the original. The repair page has no project, IndexedDB or editor code and sends no media to a server.
+
+The utility targets complete fragmented MP4 downloads made by the legacy KomaFlow Fast Export and Fast Export 2.0 muxer. It accepts H.264 video alone or with AAC. It reads the original initializer and fragment headers, checks sequence numbers, sample offsets, sizes, decode continuity, the first sync sample and the final random access footer. It retains the original codec descriptions, track properties and timescales, converts sample runs to ordinary sample tables and uses file slices for one continuous media box. No encoder, decoder or timestamp resampling runs. Output is a separate file. Android may require free space for the download and browser temporary storage.
+
+This is a targeted remuxer. It rejects other layouts, edit lists, reordered frames, incomplete fragments and interrupted downloads. It cannot reconstruct missing packets or detect every form of payload damage. Safety bounds include 8 MiB per metadata box, 65,536 samples per run, 2 million samples per track and 32-bit header duration fields. The writer supports extended media sizes and chunk offsets, but actual multi-gigabyte phone downloads remain untested.
+
+## MP4 compatibility diagnosis
+
+At commit `692a301`, both offline renderers specified `fastStart: 'fragmented'`. The muxer wrote the initial `moov` before media, with zero movie, track and media durations and empty conventional tables. Fragment timing was carried in `tfhd`, `tfdt` and `trun`. Finalization wrote `mfra` without replacing the initial tables. This is a valid fragmentation pattern. Readers that inspect only the initial headers can see zero even when fragment-aware players decode the full episode. File extension, MIME type and early placement of the movie box were already correct. The owner's file and the Android and YouTube internals were unavailable for inspection.
+
+Both offline modes now reserve space for the final `moov` using known frame and AAC packet bounds. They write compressed samples incrementally, flush both encoders, then finalize the complete index before download. The Blob writer preserves sparse page offsets across the reserved region. Unused space is a standard `free` box. RAM use for sample metadata and reserved file space scale with packet count. Audio may extend beyond the picture by AAC padding. The repair utility preserves that difference. Frame generation, cache, encoding settings, WebM fallback and the real-time recorder are unchanged.
+
+Run `python tests/mp4_compat.py --long` from a clone containing commit `692a301`. Add `--live` to test the deployed tools. The test injects the legacy renderer only for the old-file fixture. It checks header values, playback metadata, sample counts, stream properties, repair cancellation, truncated input and per-packet SHA-256, timing and flags with FFprobe. It uses WebCodecs H.264 and an FFmpeg AAC test adapter on Linux. Test physical Android MediaStore, Chrome downloads, native AAC and an owner-authorized YouTube upload separately.
+
 ## Mixed-media sources
 
 See [Mixed media](MIXED_MEDIA.md) and [the manifest specification](EPISODE_FORMAT.md). Both offline modes sample video by presentation time through the same drawing pipeline used for still panels. Source sound enters the master mixer. Fast Export 2.0 avoids static reuse on footage and blends involving footage. The real-time recorder remains sensitive to decode speed. The output codec probe is independent of input codec support.
@@ -10,7 +26,7 @@ Open **Export** in the hosted studio. Fast Export shows the format detected for 
 
 - Fast Export offers the project preview size and 1.5× size in landscape, portrait and square. Default is 30 fps. Also available are 24 and 60 fps. These choices apply only to Fast Export.
 - KomaFlow probes the selected settings and requests hardware acceleration first. A browser may use software or reject an advertised configuration under load. Try preview size and 30 fps if a render fails.
-- With audible clips, the first choice is fragmented MP4 with H.264 and AAC. If unavailable, KomaFlow tries WebM with VP8 and Opus. A silent project only requires video support. A mix that cannot be encoded does not silently become a picture-only file.
+- With audible clips, the first choice is progressive fast-start MP4 with H.264 and AAC. If unavailable, KomaFlow tries WebM with VP8 and Opus. A silent project only requires video support. A mix that cannot be encoded does not silently become a picture-only file.
 - **Record in real time** remains available independently. This uses MediaRecorder at the preview size, up to 30 fps, with browser-selected container and codec support. Verify playback in the intended player.
 - All encoding is local once scripts and artwork have loaded. This does not install a service worker or guarantee a cold start without network access.
 

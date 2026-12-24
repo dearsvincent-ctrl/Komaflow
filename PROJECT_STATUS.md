@@ -1,5 +1,13 @@
 # KomaFlow status
 
+## MP4 compatibility
+
+Two local synthetic runs measured 34.64 and 40.17 seconds with the old renderer and 35.39 and 33.55 seconds with the new renderer. Both drew 378 frames and reused 17,913. The progressive output used 5,536,274 bytes versus 4,121,105 bytes for the fragmented file, including reserved padding. These short, repetitive graphics and calibration signals are suitable for container tests only. They do not predict phone performance.
+
+The previous offline MP4 writer produced zero header durations and empty global sample tables while retaining playable media in fragments. New exports backfill a progressive index. Repair MP4 rebuilds that index in a new copy of a completed legacy export. No project data is loaded by the standalone tool. See [EXPORT.md](EXPORT.md) for details.
+
+The long Chromium 156 fixture contained 241 Main panels, a 5-second Intro and 4-second Outro. With native WebCodecs H.264 and a test-only FFmpeg AAC adapter, the old header advertised 0 ms. The repaired and new exports both reported 762,133 ms, with 762.125 seconds of picture and 762.133333 seconds of AAC. Every repaired packet hash, timestamp, sample duration and flag matched across 18,291 video and 35,725 audio packets. The owner's file, native Android AAC, MediaStore recognition, phone resource use and YouTube acceptance remain unverified.
+
 ## Independent production sequences
 
 [Build b5fcd11](https://github.com/dearsvincent-ctrl/Komaflow/commit/b5fcd11) is [live](https://dearsvincent-ctrl.github.io/Komaflow/) after [Pages run 51532251949](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/51532251949). Fresh Chromium 156 profiles on the hosted site passed the sequence suite, Pages, mixed media, app audit, timing, editing, audio, render cache, export, restart and 209/500/1,000-panel recovery checks. The hosted sequence export matched the local frame count and onset bound. The separate browser recorder clock test showed picture cuts 41.33 and 31.79 ms ahead of the tones. Prefer Fast Export 2.0 for precise cuts. Physical Android acceptance is pending.
