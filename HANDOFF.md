@@ -1,8 +1,20 @@
 # KomaFlow handoff
 
-## Mixed-media editing
+## Independent production sequences
 
-[Release 7c184ff](https://github.com/dearsvincent-ctrl/Komaflow/commit/7c184ff) is [live](https://dearsvincent-ctrl.github.io/Komaflow/) after [Pages deployment 51459092250](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/51459092250). All 17 pre-existing hosted app, timing, editing and export checks passed, along with mixed media, restart and scale recovery. Use Fast Export 2.0 when supported. Physical Android and production footage are still awaiting device validation.
+Local regression passed on Chromium 156. The short 241-panel fixture retained exactly equal Main data through repeated Intro changes, disabling, removal, Outro edits, preview seeking, timeline and ZIP round trips, draft recovery and export. Its 24 fps Fast Export 2.0 render had 1,249 frames. Eleven decoded onsets were within one 48 kHz sample. Restored MP4 sides with source audio passed all three export modes. A separate 765-second Main with 241 panels and 242 clips passed local save and reload after an Intro edit. That longer case was not encoded.
+
+Retained JS heap after 100, 200 and 300 synthetic compositions measured 3,994,896, 4,004,196 and 4,004,280 bytes after garbage collection. This excludes codec and GPU memory. Separate recovery runs passed on 209, 500 and 1,000 panels including a 69 MiB audio asset in the 209-panel case. Physical Android tests remain open.
+
+The last preserved checkpoint was `ac7692b`, with no partial sequence code in the workspace or upstream. The local branch `stable-before-sequences` points there. The production compiler lives in docs/sequences.js. Main stays at the root. Never flatten the view into a save. Read [episode format](EPISODE_FORMAT.md) before changing import semantics.
+
+On a disposable Android Chrome profile, open a synthetic Main, pin timing, add a five-second Intro, include it and compare. Check both joins with headphones, test landscape seeking, background recovery, export and reopen a complete ZIP. Repeat with long footage while monitoring memory and heat. Keep real NEXUS work separate. Use Fast Export 2.0 for frame checks. A local undo history resets when switching sequences. Direct picture overlaps are outside this release. Fade through black keeps both source clocks intact.
+
+For rollback, preserve a complete new-format archive and timeline copy first. Restore docs/ from `ac7692b` in a new reviewed commit, rerun Pages and the original suites, then publish. The old editor cannot combine these sequences. Do not resave a three-sequence document in an older editor. Keep all recovery storage and use the new build to reopen original backups.
+
+## Earlier mixed-media release
+
+[Release 7c184ff](https://github.com/dearsvincent-ctrl/Komaflow/commit/7c184ff) went [live](https://dearsvincent-ctrl.github.io/Komaflow/) after [Pages deployment 51459092250](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/51459092250). All 17 pre-existing hosted app, timing, editing and export checks passed, along with mixed media, restart and scale recovery. Use Fast Export 2.0 when supported. Physical Android and production footage are still awaiting device validation.
 
 Start with [the editing guide](MIXED_MEDIA.md) and [the 1.1 example](EPISODE_FORMAT.md). Choose Panels → + Video, move the appended clip to its desired position using the grip, then use Edit → Apply video settings. Audio is enabled when present. Mute it for external narration. Use a complete ZIP and verify on a copy before production use. Timeline JSON cannot transport footage.
 

@@ -173,6 +173,16 @@
       .panel-open #syncAlert {grid-column:1;grid-row:3}
       .panel-open .panel-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
     }
+      #sequencesBtn {min-height:40px}
+    #sequenceMenu,#productionPlayer {color:white;background:#181c24;border:1px solid #475569;border-radius:16px;width:min(90vw,440px);max-height:86dvh;overflow:auto}
+    #sequenceMenu fieldset {border:1px solid #475569;border-radius:10px;margin:10px 0;min-width:0}
+    #sequenceMenu label {display:inline-flex;align-items:center;gap:6px;min-height:44px}
+    #sequenceMenu input {width:76px}
+    #sequenceMenu input[type=checkbox] {width:22px;height:22px}
+    #sequenceMenu button,#productionPlayer button {min-height:44px;margin:2px}
+    #productionPlayer {margin:auto auto 4dvh;text-align:center}
+    #productionPlayer::backdrop {background:transparent}
+    #globalSeek {width:100%;height:38px}
   </style>
   <link rel="stylesheet" href="./mixer.css">
 </head>
@@ -180,7 +190,7 @@
   <div class="app panel-open">
     <header>
       <div class="brand">
-        <span>KomaFlow</span>
+        <button class="btn btn-sm" id="sequencesBtn" aria-label="Production sequences">Main ▾</button>
         <span class="badge" id="statusBadge">0 / 0</span>
       </div>
       <button class="btn btn-sm" id="undoOrder" disabled>Undo move</button>
@@ -485,7 +495,7 @@
           <h3>Timeline integrity</h3>
           <p id="timingSource"></p>
           <div class="row">
-            <button class="btn" id="pinTiming">Pin current timing</button>
+            <button class="btn" id="pinTiming">Pin Main timing</button>
             <button class="btn" id="checkTiming">Compare timing</button>
           </div>
           <pre id="timingReport" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:15rem;overflow:auto;font-size:13px"></pre>
@@ -540,6 +550,32 @@
       <label class="btn">Insert after<input id="afterInput" type="file" accept="image/*"></label>
     </div>
   </dialog>
+  <dialog id="sequenceMenu">
+    <button class="btn" style="float:right" id="closeMenu">Done</button>
+    <strong>Edit sequence</strong>
+    <p>Play previews this sequence. Videos include Main and enabled sequences. Project saves keep all three.</p>
+    <div style="display:flex;gap:6px">
+      <button class="btn" data-section="intro">Intro</button>
+      <button class="btn" data-section="main">Main</button>
+      <button class="btn" data-section="outro">Outro</button>
+    </div>
+    <p id="overview" style="white-space:pre-line"></p>
+    <button class="btn btn-primary" id="playAll">Play full production</button>
+    <p>Join with a cut (0 s) or fade through black, split evenly across the boundary. Continue audio to let outgoing clips ring into the next sequence without fading.</p>
+    <div id="joins"></div>
+    <div id="templates">
+      <p>Use Import to open a template ZIP in this sequence. Save a standalone copy or duplicate into the opposite sequence.</p>
+      <button class="btn" id="templateZip">Save template</button>
+      <button class="btn" id="copySide">Duplicate</button>
+      <button class="btn" id="removeSide">Remove</button>
+    </div>
+  </dialog>
+  <dialog id="productionPlayer">
+    <input id="globalSeek" type="range" min="0" step="any" aria-label="Production position">
+    <button class="btn" id="pauseAll">Pause</button>
+    <span id="globalTime"></span>
+    <button class="btn" id="stopAll">Close</button>
+  </dialog>
   <dialog id="renderDialog" aria-labelledby="renderTitle" style="background:#181c24;color:white;border:1px solid #475569;border-radius:16px;width:min(88vw,380px)">
     <h3 id="renderTitle">Fast Export</h3>
     <progress id="renderMeter" max="100" style="width:100%"></progress>
@@ -549,6 +585,7 @@
   <script src="./vendor/mp4-muxer.js"></script>
   <script src="./vendor/webm-muxer.js"></script>
   <script src="./timeline.js"></script>
+  <script src="./sequences.js"></script>
   <script src="./render-plan.js"></script>
   <script src="./fast-export.js"></script>
   <script src="./panel-order.js"></script>
@@ -687,7 +724,7 @@
         if (typeof RenderPlan!=='undefined') RenderPlan.releaseOld(project);
         captionSource=null;
 
-        const [w,h] = new Map([['9:16',[720,1280]],['1:1',[960,960]]]).get(project.aspectRatio) || [1280,720];
+        const [w,h] = new Map([['9:16',[720,1280]],['1:1',[960,960]]]).get(documentProject().aspectRatio) || [1280,720];
         canvas.width = w;
         canvas.height = h;
         project.width ??= w;
@@ -777,10 +814,12 @@
           const lists=[{subtitles:captionSource,startSec:0},...(Array.isArray(project.appendedEpisodes)?project.appendedEpisodes:[])];
           for (const list of lists) for (const block of Array.isArray(list?.subtitles)?list.subtitles:[]) {
             const offset=Number(list.startSec)||0;
+            const region=list[Production.region];
+            const addCue=cue=>cues.push(region?{...cue,startSec:Math.max(region.start,cue.startSec),endSec:Math.min(region.end,cue.endSec)}:cue);
             if (typeof block==='string') {
               const m=block.match(/([\d:.,]+)\s*-->\s*([\d:.,]+)[^\n]*\n([\s\S]+)/);
-              if (m) cues.push({startSec:offset+seconds(m[1]),endSec:offset+seconds(m[2]),text:m[3]});
-            } else if (block?.text) cues.push({...block,startSec:offset+Number(block.startSec),endSec:offset+Number(block.endSec)});
+              if (m) addCue({startSec:offset+seconds(m[1]),endSec:offset+seconds(m[2]),text:m[3]});
+            } else if (block?.text) addCue({...block,startSec:offset+Number(block.startSec),endSec:offset+Number(block.endSec)});
           }
         }
         return cues.filter(c=>time>=c.startSec && time<c.endSec)
@@ -829,7 +868,15 @@
           }
           ctx.restore();
         }
-        subtitles(ctx,time??(studio.panelStart(index)+seconds));
+        const at=time??(studio.panelStart(index)+seconds);
+        subtitles(ctx,at);
+        if (p[Production.dynamic]) {
+          ctx.save();
+          ctx.globalAlpha=Production.opacity(p[Production.region],at);
+          ctx.fillStyle='black';
+          ctx.fillRect(0,0,canvas.width,canvas.height);
+          ctx.restore();
+        }
       }
       const preview=KomaVideo.reader();
       let capturing=false;
@@ -1372,7 +1419,20 @@
         toast('Replaced panel image');
       });
 
-      async function importManifest(data,restore=false,pack=null,append=false) {
+      async function importManifest(data,restore=false,pack=null,append=false,mode='local') {
+        if (data?.komaflowSequences!=null) {
+          if (mode==='validate' || !restore || append) throw Error('Open a full production as a backup. Only individual sequences can be appended.');
+          if (section!=='main' && mode!=='whole') throw Error('Switch to Main to open a full production. Import a single sequence ZIP here.');
+          const seq=data.komaflowSequences;
+          if (seq.version!==1) throw Error('Unsupported production version.');
+          for (const k of Production.keys) {
+            const v=seq[k];
+            if (!v || typeof v.enabled!=='boolean' || typeof v.carry!=='boolean' || !Number.isFinite(v.fadeSec) || v.fadeSec<0)
+              throw Error('Invalid '+k+' settings.');
+            v.content=await importManifest(v.content,true,null,false,'validate');
+          }
+          mode='whole';
+        }
         if (data?.timelineOnly) throw Error('Timeline JSON has no media. Use an episode ZIP for full restoration.');
         if (!Array.isArray(data?.panels) || (!data.panels.length && !restore))
           throw Error('Expected a non-empty panels array.');
@@ -1472,24 +1532,32 @@
           return;
         }
         studio.validate(next);
-        if (!booting && (project.panels.length || project.packageFiles?.length)) {
-          await checkpoints.save(project,'safety');
+        if (mode==='validate') {
+          await studio.importCues(next);
+          return next;
         }
-        const previous=project, previousIndex=currentIndex;
+        if (!booting && Production.populated(documentProject())) {
+          await checkpoints.save(documentProject(),'safety');
+        }
+        const previous=documentProject(), previousKey=section, previousIndex=currentIndex;
         try {
-          project=next;
+          if (mode==='whole') {
+            if (section!=='main') document.querySelector('nav [data-tab="panels"]').click();
+            install(next);
+          }
+          else project=next;
           await studio.reset();
           currentIndex=0;
           refresh();
         } catch (error) {
-          project=previous;
+          install(previous,previousKey);
           currentIndex=previousIndex;
           await studio.reset();
           refresh();
           throw error;
         }
         ordering.reset();
-        edits.capture(project,true);
+        edits.capture(documentProject(),true);
         if (!booting) draftSoon();
         showAssignments();
         log(restore?'restore':'manifest',{slots:incoming.length,missing,unassigned:unassigned.length});
@@ -1505,7 +1573,7 @@
         const {text,files,total} = await readEpisodeZip(file);
         // Budget against the active workspace, not the sum of prior imports.
         inlineBytes=0;
-        MediaStore.visit(project,v=>{if (v.startsWith('data:')) inlineBytes+=v.length*.75;});
+        MediaStore.visit(documentProject(),v=>{if (v.startsWith('data:')) inlineBytes+=v.length*.75;});
         const native=total>16*1048576;
         const data = parse(text);
         const images = [], extras = [];
@@ -1519,11 +1587,17 @@
           if (!extraTypes.has(item.path) && item.file.type.startsWith('image/')) {
             images.push({assetPath:item.path,image:await readImage(item.file,native)});
           } else {
-            extras.push({path:item.path,data:await readFile(item.file,native||/\.(mp4|webm)$/i.test(item.path)?'native':'data')});
+            extras.push({path:item.path,data:await readFile(item.file,native||item.file.type.startsWith('video/')||/\.(mp4|webm)$/i.test(item.path)?'native':'data')});
           }
         }
         if (data.komaflowBackup===1) {
-          if (!append && project.panels.length && !confirm('Restore this episode backup and replace the current project?')) return;
+          if (data.komaflowTemplate===1) {
+            if (section==='main') throw Error('Choose Intro or Outro in the sequence menu before importing a template. Main is unchanged.');
+            delete data.komaflowTemplate;
+          }
+          if (!append && Production.populated(documentProject()) && !confirm(data.komaflowSequences?
+            'Replace ALL sequences with this production backup? A local safety copy will be saved.':
+            'Restore this episode backup and replace the current project? Target sequence: '+names[section])) return;
           await importManifest(unpackBackup(data,images,extras),true,null,append);
         } else await importManifest(data,false,{images,extras},append);
       }
@@ -1534,28 +1608,41 @@
       picker('importBackupInput','Backup restore failed',async ([file])=>{
         const data = parse(await readFile(file,'text'));
         if (data.timelineOnly===1) {
-          const byPanel=new Map(project.panels.map(p=>[p.id,p]));
-          const files=new Map(project.packageFiles?.map(f=>[f.path,f]));
-          if (!byPanel.size || data.panels.length!==byPanel.size ||
-              new Set(data.panels.map(p=>p.id)).size!==byPanel.size ||
-              data.panels.some(p=>!byPanel.has(p.id) || p.assetPath!==byPanel.get(p.id).assetPath) ||
-              (data.packageFiles?.length||0)!==files.size || data.packageFiles?.some(f=>!files.has(f.path)))
-            throw Error('Open the matching project first. Panel IDs, artwork paths and library paths must match.');
+          function relink(data,project) {
+            const byPanel=new Map(project.panels.map(p=>[p.id,p]));
+            const files=new Map(project.packageFiles?.map(f=>[f.path,f]));
+            if (data.panels.length!==byPanel.size ||
+                new Set(data.panels.map(p=>p.id)).size!==byPanel.size ||
+                data.panels.some(p=>!byPanel.has(p.id) || p.assetPath!==byPanel.get(p.id).assetPath) ||
+                (data.packageFiles?.length||0)!==files.size || data.packageFiles?.some(f=>!files.has(f.path)))
+              throw Error('Open the matching project first. Panel IDs, artwork paths and library paths must match.');
+            const panels=data.panels.map(p=>{
+              const current=byPanel.get(p.id);
+              if (p.video?.file!==current.video?.file) throw Error('Video paths must match the current clips.');
+              const image=p.video && p.video.inSec!==current.video.inSec?null:current.image;
+              return {...current,...p,image};
+            });
+            const next={...project,panels,audio:data.audio,subtitles:data.subtitles};
+            if (data.appendedEpisodes) next.appendedEpisodes=data.appendedEpisodes.map((a,i)=>({
+              ...a,sourceManifest:project.appendedEpisodes?.[i]?.sourceManifest
+            }));
+            return next;
+          }
+          const root=data.komaflowSequences?documentProject():project;
+          const next=relink(data,root);
+          if (data.komaflowSequences) {
+            if (!root.komaflowSequences || section!=='main') throw Error('Open the matching production and switch to Main first.');
+            next.komaflowSequences={...data.komaflowSequences};
+            for (const k of Production.keys) {
+              const v=data.komaflowSequences[k];
+              next.komaflowSequences[k]={...v,content:relink(v.content,root.komaflowSequences[k].content)};
+            }
+          }
           if (!confirm('Apply timeline settings, panel order and audio edits to the current media? Check that the artwork and recordings match. A safety copy will be saved.')) return;
-          const panels=data.panels.map(p=>{
-            const current=byPanel.get(p.id);
-            if (p.video?.file!==current.video?.file) throw Error('Video paths must match the current clips.');
-            const image=p.video && p.video.inSec!==current.video.inSec?null:current.image;
-            return {...current,...p,image};
-          });
-          const next={...project,panels,audio:data.audio,subtitles:data.subtitles};
-          if (data.appendedEpisodes) next.appendedEpisodes=data.appendedEpisodes.map((a,i)=>({
-            ...a,sourceManifest:project.appendedEpisodes?.[i]?.sourceManifest
-          }));
           await importManifest(next,true);
           return;
         }
-        if (!project.panels.length || confirm('Replace the current project with this backup? A safety copy will be kept locally.'))
+        if (!Production.populated(documentProject()) || confirm('Replace the current project with this backup? A safety copy will be kept locally.'))
           await importManifest(data,true);
       });
       document.getElementById('pasteManifestBtn').onclick = ()=>busy('Import failed',()=>
@@ -1705,7 +1792,7 @@
       catch { byId('autoDraft').checked=true; }
 
       function edited() {
-        if (booting || restoring || !edits.capture(project)) return;
+        if (outputRoot || booting || restoring || !edits.capture(documentProject())) return;
         draftSoon();
       }
       function draftSoon() {
@@ -1720,12 +1807,12 @@
         draftTimer=setTimeout(()=>flushDraft(false),1800);
       }
       async function flushDraft(force) {
-        if (!dirty || !byId('autoDraft').checked || !project.panels.length) return;
+        if (!dirty || !byId('autoDraft').checked || !Production.populated(documentProject())) return;
         if (app.inert && !force) {draftTimer=setTimeout(()=>flushDraft(false),500);return;}
         dirty=false;
         const version=draftVersion;
         try {
-          await checkpoints.save(project,'draft');
+          await checkpoints.save(documentProject(),'draft');
           if (version!==draftVersion) return;
           byId('saveStatus').textContent='Draft saved locally. Your manual save is unchanged.';
         } catch(e) {
@@ -1750,8 +1837,8 @@
           restoring=true;
           try {
             const id=project.panels[currentIndex]?.id;
-            project=target;
-            currentIndex=Math.max(0,target.panels.findIndex(p=>p.id===id));
+            install(target,section);
+            currentIndex=Math.max(0,project.panels.findIndex(p=>p.id===id));
             ordering.reset();
             await studio.reset();
             refresh();
@@ -1768,8 +1855,8 @@
         const saved=await checkpoints.load(slot);
         if (!saved) return toast('No '+slot+' save available.');
         if (!confirm('Replace the editor with this possibly older version?\n'+describe(row||checkpoints.describe(saved))+
-          '\n'+describe(checkpoints.describe(project))+'\nYour current work will be protected locally.')) return;
-        await importManifest(saved,true);
+          '\n'+describe(checkpoints.describe(documentProject()))+'\nYour current work will be protected locally.')) return;
+        await importManifest(saved,true,null,false,'whole');
         byId('snapshots').replaceChildren();
         toast('Recovered locally. Tap Save to keep this version.');
       }
@@ -1826,24 +1913,25 @@
             await new Promise(resolve=>setTimeout(resolve,0));
             signal.throwIfAborted();
             if (zip) {
+              const backup=zip==='template'?{...project,komaflowTemplate:1}:documentProject();
               if (zip==='stream') {
                 const stream=await (await handle).createWritable();
                 try {
-                  await episodeBackup(project,signal,progress,b=>stream.write(b));
+                  await episodeBackup(backup,signal,progress,b=>stream.write(b));
                   signal.throwIfAborted();
                   await stream.close();
                 } catch(e) { await stream.abort().catch(()=>{}); throw e; }
               } else if (zip==='parts') {
                 const parts=partWriter((...args)=>requestPart(signal,...args),signal);
-                await episodeBackup(project,signal,progress,parts.write);
+                await episodeBackup(backup,signal,progress,parts.write);
                 await parts.finish();
               } else {
-                const blob=await episodeBackup(project,signal,progress);
+                const blob=await episodeBackup(backup,signal,progress);
                 signal.throwIfAborted();
-                download(blob,'komaflow-episode.zip');
+                download(blob,zip==='template'?'komaflow-'+section+'.zip':'komaflow-episode.zip');
               }
             } else {
-              await checkpoints.save(project,'current',signal,progress);
+              await checkpoints.save(documentProject(),'current',signal,progress);
               dirty=false;
               clearTimeout(draftTimer);
             }
@@ -1883,13 +1971,13 @@
         };
       }
       byId('timelineJsonBtn').onclick=()=>{
-        try { download(MediaStore.timeline(project),'komaflow-timeline.json'); }
+        try { download(MediaStore.timeline(documentProject()),'komaflow-timeline.json'); }
         catch(e) {failure('Timeline backup failed',e);}
       };
       document.getElementById('exportJsonBtn').onclick = ()=>{
         try {
-          if (!MediaStore.small(project)) throw Error('Full JSON unsafe for this project. Use Episode ZIP, parts or Timeline JSON.');
-          download(new Blob([JSON.stringify(project)],{type:'application/json'}),'episode.json');
+          if (!MediaStore.small(documentProject())) throw Error('Full JSON unsafe for this project. Use Episode ZIP, parts or Timeline JSON.');
+          download(new Blob([JSON.stringify(documentProject())],{type:'application/json'}),'episode.json');
           toast('Backup download requested');
         } catch (e) { failure('Backup failed',e); }
       };
@@ -1906,7 +1994,7 @@
           option.textContent=(canvas.width*k)+' × '+(canvas.height*k);
         }
         const config=typeof FastExport==='undefined' ? null :
-          await FastExport.probe(canvas.width*scale,canvas.height*scale,Number(byId('fastFps').value),studio.hasAudio());
+          await FastExport.probe(canvas.width*scale,canvas.height*scale,Number(byId('fastFps').value),outputAudio());
         if (id!==probeId) return;
         byId('fastSupport').textContent=config ? config.label+' · '+(config.video.hardwareAcceleration==='prefer-hardware'?'Hardware requested':'Browser selects encoder')+
           ' · Recommended '+(typeof RenderPlan==='undefined'?'Fast Export':'Fast Export 2.0') :
@@ -1923,7 +2011,7 @@
       };
       byId('fastVideo').onclick=()=>runExport(false);
       byId('fast2Video').onclick=()=>runExport(true);
-      const runExport=optimized=>busy('Fast export failed',async()=>{
+      const runExport=optimized=>busy('Fast export failed',()=>withOutput(async()=>{
         const dialog=byId('renderDialog'), status=byId('exportStatus');
         const controller=new AbortController();
         const cancel=()=>{controller.abort();byId('renderStats').textContent='Cancelling…';};
@@ -1973,7 +2061,7 @@
           dialog.oncancel=byId('cancelRender').onclick=null;
           paint.buffer=null;
         }
-      });
+      }));
       async function recordTimeline(status,signal) {
         if (!project.panels.length || project.panels.some(p=>!p.image)) throw Error('Add all panel images first.');
         if (!canvas.captureStream || !window.MediaRecorder) throw Error('Recording unavailable. Open directly in Chrome.');
@@ -2056,10 +2144,10 @@
           recording.close();
           mix?.close();
           stream?.getTracks().forEach(t=>t.stop());
-          drawPanel(currentIndex,scrub.value/100);
+          if (!outputRoot) drawPanel(currentIndex,scrub.value/100);
         }
       }
-      document.getElementById('exportVideoBtn').onclick = ()=>busy('Video export failed',async ()=>{
+      document.getElementById('exportVideoBtn').onclick = ()=>busy('Video export failed',()=>withOutput(async ()=>{
         const status = document.getElementById('exportStatus');
         const dialog=byId('renderDialog'),controller=new AbortController();
         byId('renderTitle').textContent='Real-Time Export';
@@ -2076,7 +2164,7 @@
           dialog.close();
           dialog.oncancel=byId('cancelRender').onclick=null;
         }
-      });
+      }));
 
       document.querySelectorAll("nav button").forEach(btn => {
         btn.onclick = () => {
@@ -2095,12 +2183,203 @@
         };
       });
 
-      const studio=createMixer({project:()=>project,stop:stopPlay,seek:seekEpisode,time:()=>position,
+      // The editor works on a local sequence. Persistence always uses the full document.
+      let section='main',mainBase,sides=null,outputRoot=null;
+      const names={intro:'Intro',main:'Main',outro:'Outro'};
+      function documentProject() {
+        if (outputRoot) return outputRoot;
+        const main=section==='main'?project:mainBase;
+        if (!sides) return main;
+        if (section!=='main' && sides[section].content!==project)
+          sides={...sides,[section]:{...sides[section],content:project}};
+        return {...main,komaflowSequences:sides};
+      }
+      function ensureSides() {
+        sides??={version:1,intro:Production.blank(project.aspectRatio),outro:Production.blank(project.aspectRatio)};
+        return sides;
+      }
+      function install(root,key='main') {
+        const {komaflowSequences:sequences,...main}=root;
+        sides=sequences||null;
+        section=sides?key:'main';
+        mainBase=section==='main'?null:main;
+        project=section==='main'?main:sides[section].content;
+        byId('sequencesBtn').textContent=names[section]+' ▾';
+      }
+      async function activate(key) {
+        if (key!=='main') ensureSides();
+        const root=documentProject();
+        document.querySelector('nav [data-tab="panels"]').click();
+        install(root,key);
+        currentIndex=0;
+        ordering.reset();
+        await studio.reset();
+        refresh();
+        edits.capture(documentProject(),true);
+      }
+      const menu=byId('sequenceMenu');
+      function overview() {
+        const {list,end}=Production.layout(documentProject());
+        const fmt=n=>Number(n.toFixed(6))+'s';
+        byId('overview').textContent=['Runtime '+fmt(end),...list.map(r=>
+          names[r.key]+' '+fmt(r.start)+' – '+fmt(r.end)+(r.inFade?' · fade '+fmt(r.start-r.inFade)+' – '+fmt(r.start+r.inFade):'')+
+          (r.carry?' · audio tail to '+fmt(Production.tailEnd(r)):''))
+        ].join('\n');
+        if (!byId('tab-export').classList.contains('hidden')) detectExport();
+      }
+      for (const key of Production.keys) {
+        const box=document.createElement('fieldset');
+        box.innerHTML='<legend>'+names[key]+'</legend><label><input type="checkbox" id="'+key+'On"> Include</label> '+
+          '<label>Fade (s) <input type="number" min="0" step="any" id="'+key+'Fade"></label>'+
+          '<label><input type="checkbox" id="'+key+'Carry"> Continue audio</label>';
+        byId('joins').append(box);
+        box.onchange=()=>{
+          const fade=byId(key+'Fade');
+          if (!fade.checkValidity()) {fade.value=sides?.[key].fadeSec||0;return;}
+          Object.assign(ensureSides()[key],{enabled:byId(key+'On').checked,fadeSec:Number(fade.value),carry:byId(key+'Carry').checked});
+          edited();
+          overview();
+        };
+      }
+      byId('sequencesBtn').onclick=()=>{
+        stopPlay();
+        for (const key of Production.keys) {
+          const side=sides?.[key]||Production.blank();
+          byId(key+'On').closest('fieldset').querySelector('legend').textContent=
+            names[key]+' · '+side.content.panels.length+' panels';
+          byId(key+'On').checked=side.enabled;
+          byId(key+'Fade').value=side.fadeSec;
+          byId(key+'Carry').checked=side.carry;
+        }
+        for (const b of menu.querySelectorAll('[data-section]')) {
+          b.classList.toggle('btn-primary',b.dataset.section===section);
+          b.onclick=()=>{
+            menu.close();
+            if (section!==b.dataset.section) busy('Sequence switch failed',()=>activate(b.dataset.section));
+          };
+        }
+        byId('templates').hidden=section==='main';
+        byId('copySide').textContent='Copy to '+(section==='intro'?'Outro':'Intro');
+        overview();
+        menu.showModal();
+      };
+      byId('closeMenu').onclick=()=>menu.close();
+      byId('templateZip').onclick=()=>{menu.close();saveTask('template');};
+      function changeSide(copy) {
+        const key=copy?(section==='intro'?'outro':'intro'):section;
+        if (!confirm((copy?'Replace ':'Remove ')+names[key]+'? A local safety copy will be saved.')) return;
+        menu.close();
+        busy('Sequence change failed',async()=>{
+          await checkpoints.save(documentProject(),'safety');
+          if (copy) sides[key].content=Production.clone(project);
+          else {
+            await activate('main');
+            sides[key]=Production.blank(project.aspectRatio);
+          }
+          edited();
+        });
+      }
+      byId('copySide').onclick=()=>changeSide(true);
+      byId('removeSide').onclick=()=>changeSide(false);
+
+      function outputMixer(view) {
+        const engine=createMixer({project:()=>view,engineOnly:true});
+        engine.rebuild();
+        return engine;
+      }
+      function outputAudio() {
+        return !outputRoot && sides?outputMixer(Production.compile(documentProject())).hasAudio():studio.hasAudio();
+      }
+      // The app is inert throughout. Never expose a compiled view to autosave or undo.
+      async function withOutput(work,previewAll=false) {
+        if (!previewAll && section==='main' && !Production.keys.some(k=>sides?.[k].enabled)) return work();
+        const local=project,editor=studio,root=documentProject();
+        const view=Production.compile(root),engine=outputMixer(view);
+        outputRoot=root;
+        ++drawId;
+        await pending;
+        preview.close();
+        project=view;
+        studio=engine;
+        captionSource=null;
+        capturing=true;
+        try { return await work(); }
+        finally {
+          preview.close();
+          capturing=false;
+          project=local;
+          studio=editor;
+          outputRoot=null;
+          captionSource=null;
+          drawPanel(currentIndex,scrub.value/100);
+          await engine.dispose();
+        }
+      }
+      byId('playAll').onclick=()=>{
+        menu.close();
+        busy('Production preview failed',()=>withOutput(playProduction,true));
+      };
+      async function playProduction() {
+        const player=byId('productionPlayer'),seek=byId('globalSeek'),pause=byId('pauseAll');
+        const end=studio.length();
+        if (!end) throw Error('Add panels or include a sequence first.');
+        let time=0,running=true,restart=true,mix,now;
+        seek.max=end;
+        seek.value=0;
+        pause.textContent='Pause';
+        byId('stopAll').onclick=()=>player.close();
+        pause.onclick=()=>{
+          running=!running;
+          if (time>=end) time=0;
+          restart=true;
+          pause.textContent=running?'Pause':'Play';
+        };
+        seek.oninput=()=>{time=Number(seek.value);restart=true;};
+        player.onclose=()=>mix?.close();
+        player.showModal();
+        async function frame(t) {
+          const [i,part]=locate(t);
+          const img=getImg(project.panels[i].image);
+          if (img && !img.naturalWidth) await img.decode();
+          getImg(project.panels[i+1]?.image);
+          await show(i,part,t);
+          if (!restart) seek.value=t;
+          byId('globalTime').textContent=names[project.panels[i][Production.region].key]+' '+t.toFixed(2)+'s';
+        }
+        try {
+          while (player.open) {
+            if (restart) {
+              restart=false;
+              mix?.close();
+              mix=null;
+              const from=time;
+              await frame(from);
+              if (!restart && running && player.open) {
+                mix=await studio.prepare(from);
+                if (restart || !player.open) continue;
+                mix?.begin();
+                const origin=performance.now();
+                now=mix?.now||(()=>from+(performance.now()-origin)/1000);
+              }
+            } else if (running) {
+              time=Math.min(end,now());
+              await frame(time);
+              if (time>=end) {running=false;mix?.close();pause.textContent='Replay';}
+            }
+            await new Promise(requestAnimationFrame);
+          }
+        } finally {
+          player.onclose=pause.onclick=seek.oninput=byId('stopAll').onclick=null;
+          mix?.close();
+          player.close();
+        }
+      }
+      let studio=createMixer({project:()=>project,stop:stopPlay,seek:seekEpisode,time:()=>position,
         toast,busy,readFile,redraw:refresh,edited});
       const ordering=createPanelOrder({project:()=>project,current:()=>currentIndex,
         select:i=>{currentIndex=i;},stop:stopPlay,refresh,toast,picker,readImage,makePanel,asset});
       bindEditor();
-      bindIntegrity(()=>project);
+      bindIntegrity(documentProject);
       refresh();
       busy('Restore failed',async ()=>{
         let saved;
@@ -2110,13 +2389,13 @@
           try { saved = JSON.parse(localStorage.getItem('komaflow_project')); }
           catch (e) { failure('Legacy save unavailable',e); }
         }
-        if (saved) await importManifest(saved,true);
+        if (saved) await importManifest(saved,true,null,false,'whole');
         if (await checkpoints.hasDraft().catch(()=>false)) {
           byId('saveStatus').textContent='A separate draft is available. Inspect recovery history before saving.';
           toast('Draft available in Export → Inspect recovery history');
         }
       }).finally(()=>{
-        edits.capture(project,true);
+        edits.capture(documentProject(),true);
         booting=false;
       });
     })();

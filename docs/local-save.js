@@ -7,6 +7,12 @@ function localSaves(open) {
   const versions=state=>[state.current,state.previous,state.draft,...state.history||[]].filter(Boolean);
   const refs=state=>new Set(versions(state).flatMap(s=>s.ids));
   function describe(p) {
+    if (p.komaflowSequences) {
+      const parts=[p,...Production.keys.map(k=>p.komaflowSequences[k].content)];
+      return {count:parts.reduce((n,q)=>n+q.panels.length,0),duration:Production.layout(p).end,
+        clips:parts.reduce((n,q)=>n+(q.audio?.clips.length||0),0),title:p.title,
+        first:p.panels[0]?.title,last:p.panels.at(-1)?.title};
+    }
     return {count:p.panels.length,duration:EpisodeTime.build(p.panels).end,clips:p.audio?.clips?.length||0,
       title:p.title,first:p.panels[0]?.title,last:p.panels.at(-1)?.title};
   }

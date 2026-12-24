@@ -17,8 +17,9 @@ const RenderPlan=(()=>{
   function create(project,video,total,{locate,starts},captionLines,features={}) {
     const fps=video.framerate, span=fps*2;
     const key=JSON.stringify(video);
-    if (owner!==project || format!==key) clear();
-    owner=project;
+    const identity=project[Production.cacheOwner]||project;
+    if (owner!==identity || format!==key) clear();
+    owner=identity;
     format=key;
     const visuals=[];
     for (const p of project.panels) {
@@ -26,7 +27,7 @@ const RenderPlan=(()=>{
       const moving=['zoom','x','y'].some(k=>camera.start?.[k]!==camera.end?.[k]) ||
         !!(fx?.shake || fx==='shake' || fx?.flash || fx==='flash');
       // GIF and SVG may have their own time base. Never reuse their output.
-      const stable=!p.video && /^data:image\/(png|jpeg|webp);base64,/i.test(p.image);
+      const stable=!p[Production.dynamic] && !p.video && /^data:image\/(png|jpeg|webp);base64,/i.test(p.image);
       visuals.push({moving,stable,image:p.image,settings:JSON.stringify([
         p.durationSec,camera,p.fit,p.bubbles,p.fx,p.transition,p.dialogue,p.audioCues
       ])});

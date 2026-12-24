@@ -1,8 +1,20 @@
 # KomaFlow status
 
-## Mixed-media panels
+## Independent production sequences
 
-[Release 7c184ff](https://github.com/dearsvincent-ctrl/Komaflow/commit/7c184ff) is [live](https://dearsvincent-ctrl.github.io/Komaflow/) after [Pages deployment 51459092250](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/51459092250). All 17 pre-existing hosted app, timing, editing and export checks passed, along with mixed media, restart and scale recovery. Use Fast Export 2.0 when supported. Physical Android and production footage are still awaiting device validation.
+Local regression passed on Chromium 156. The short 241-panel fixture retained exactly equal Main data through repeated Intro changes, disabling, removal, Outro edits, preview seeking, timeline and ZIP round trips, draft recovery and export. Its 24 fps Fast Export 2.0 render had 1,249 frames. Eleven decoded onsets were within one 48 kHz sample. Restored MP4 sides with source audio passed all three export modes. A separate 765-second Main with 241 panels and 242 clips passed local save and reload after an Intro edit. That longer case was not encoded.
+
+Retained JS heap after 100, 200 and 300 synthetic compositions measured 3,994,896, 4,004,196 and 4,004,280 bytes after garbage collection. This excludes codec and GPU memory. Separate recovery runs passed on 209, 500 and 1,000 panels including a 69 MiB audio asset in the 209-panel case. Physical Android tests remain open.
+
+Build based on `ac7692b`. Use **Main ▾** in the header to choose a local editor, include sides, adjust join behavior, view boundaries or play the production. Video exports use the enabled cut. The timeline integrity reference still measures Main. See [episode format](EPISODE_FORMAT.md) for templates and storage.
+
+Local Linux Chromium with touch emulation passed the existing mixed-media suite, app audit, 129-panel timing regression, preview clock, both offline modes, cache invalidation, multitrack audio, editing, checkpoint and browser restart checks. All 128 cuts matched in both 2,565-frame offline renders and compressed streams matched. The compatibility test caught a collision with legacy `sequences` metadata during development. The new extension uses `komaflowSequences`. The existing audio package passed after that fix. ZIP64 used shared blocks for a logical 4 GiB file. AAC checks used an adapter. Recorder timing varies with browser capture.
+
+No owner production package was used. Physical Android decoding, long-session memory, thermal limits, real footage, native AAC and hardware acceleration remain unverified. Timing tests use calibration tones.
+
+## Earlier mixed-media panels release
+
+[Release 7c184ff](https://github.com/dearsvincent-ctrl/Komaflow/commit/7c184ff) went [live](https://dearsvincent-ctrl.github.io/Komaflow/) after [Pages deployment 51459092250](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/51459092250). All 17 pre-existing hosted app, timing, editing and export checks passed, along with mixed media, restart and scale recovery. Use Fast Export 2.0 when supported. Physical Android and production footage are still awaiting device validation.
 
 Hosted Chromium 156 returned 120 frames in each four-second offline mixed render. The mixed recorder produced 121 frames. The 36-frame portrait case, invalid-video rollback, byte checks, append and anchored SFX passed. In the separate preview-clock fixture the recorder cut 51.33 and 42.79 ms before its tones. Offline sync tone errors were under 0.5 ms. AAC encoding tests used the FFmpeg adapter. Recorded stress peak reached 0.874, offline stress peaks reached 0.863. Scale recovery passed on 209, 500 and 1,000 generated still panels with audio, including the 69 MiB narration fixture.
 

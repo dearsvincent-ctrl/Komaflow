@@ -1,5 +1,17 @@
 # KomaFlow episode delivery
 
+## Optional production sequences
+
+The header menu shows the active editor, initially **Main ▾**. Choose **Intro** or **Outro** and use the usual panel, import, edit and audio controls. Each editor starts at zero. Switching resets the selected panel and local undo history. Save a checkpoint before switching if you might need an older edit. **Include** controls output only. Disabled content stays in the document. **Play** is local, **Play full production** has its own seek bar, and all video export buttons produce the combined cut. Main determines the output frame shape.
+
+Use **Save template** in either side editor for an independent episode ZIP. Select Intro or Outro before opening that ZIP in Import. A marked template cannot replace Main. **Copy to** replaces the opposite side's content after confirmation and a safety save. Its inclusion and join options remain independent. **Remove** clears the selected side after a safety save. A normal single-episode ZIP opens or appends in the selected editor. Open a complete production ZIP from Main. Appending a whole production is rejected.
+
+The schema 1.1 backup keeps Main fields at the root. Existing documents without the optional `komaflowSequences` extension have no enabled sides. The unrelated field `sequences` remains source metadata. The extension contains `version: 1`, `intro` and `outro`. Each side has boolean `enabled`, nonnegative `fadeSec`, boolean `carry` and `content` with a single local project. Nesting is invalid. Panel, track and clip IDs and package paths are local. Full archives use existing binary references for side assets, including native video. Template archives set `komaflowTemplate: 1`. Use the backup importer for production documents. Loose scene manifests target one sequence.
+
+Output concatenates enabled, nonempty regions without changing source durations. Main starts after Intro. Outro starts after Main. The Intro join applies when leaving Intro, the Outro join when entering Outro. With an empty Main the Outro join governs a direct Intro to Outro cut. Zero means a hard cut. A positive fade goes through black, half on each side, limited to the shorter region's duration in total. There is no picture overlap. Under normal audio settings gain follows the join and clips stop at the boundary. **Continue audio** leaves gain unchanged and allows already started timeline clips to overlap the following sequence until their natural end or the end of that sequence, whichever comes first. Video audio always respects its trim. The overview shows effective fade windows and audio tail endpoints. Solo, master and ducking are independent per editor.
+
+Local checkpoints, drafts, safety versions and portable project backups include disabled sequences. Snapshot counts include stored panels and clips, while runtime covers enabled output. Timeline JSON is metadata only. Apply it from Main with matching media and IDs in all three sequences. Pinned timing compares Main in local seconds and reports its Intro offset separately. A reference without a recorded offset uses zero.
+
 ## Mixed panels in schema 1.1
 
 Existing image-only v1.0 and v1.1 episodes need no changes. Add a video panel in the desired order using a relative path inside a complete ZIP. For example, this episode needs two PNGs and the MP4 file.

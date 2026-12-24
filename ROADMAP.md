@@ -1,5 +1,9 @@
 # Approved priorities
 
+## Independent production sequences
+
+The editor supports optional Intro and Outro timelines, reusable ZIP templates and combined preview and export. Keep NEXUS Chapter One separate from test data. Next verify long-session memory, background and resume, sequence switching, join timing, video sound and backup recovery on physical Android Chrome with disposable footage. Preserve Main timing through every operation.
+
 ## Android-first, cross-platform architecture
 
 **Current priority.** Optimize and test on Android Chrome first. As features evolve, keep project management, timeline processing, media handling, animation, audio synchronization and rendering in a shared platform-independent engine. Separate responsive UI code from engine commands so touch, mouse and keyboard use the same editing behavior. Detect device capabilities and isolate platform APIs to avoid Android-specific dependencies and fixed hardware assumptions.

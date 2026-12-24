@@ -126,7 +126,7 @@ async function readEpisodeZip(file) {
 // Write a portable, uncompressed ZIP. Keep each binary asset once and preserve the
 // original panel reference separately from its archive path for exact restoration.
 async function episodeBackup(project,signal=new AbortController().signal,progress=()=>{},sink=null) {
-  if (!project.panels.length) throw Error('Add a panel before exporting an episode.');
+  if (!project.panels.length && !project.komaflowSequences) throw Error('Add a panel before exporting an episode.');
   const encoder=new TextEncoder();
   const entries=new Map();
   function add(path,src) {

@@ -1,5 +1,12 @@
 # Change history
 
+## Independent Intro and Outro
+
+- Added optional zero-based editors, runtime overview, template ZIPs, duplication, cuts, fades through black and optional audio tails.
+- Added a temporary output view for full preview, real-time recording and both offline modes. The mixer scopes tracks and volume per sequence. Boundary fades invalidate static frame reuse.
+- Extended checkpoint, safety, draft, ZIP and timeline restoration. Kept Main timing references and legacy manifest metadata intact.
+- Added synthetic 241-panel, mixed footage, recovery and audio boundary regressions in tests/sequences.py.
+
 ## Mixed-media panels
 
 - Added Android-friendly local MP4 and WebM selection, duration detection, thumbnails, trim, speed, source volume and mute, split and transitions using the existing panel order tools.

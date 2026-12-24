@@ -85,7 +85,7 @@ function bindIntegrity(project) {
     const p=project();
     if (!p.panels.length) return $('timingReport').textContent='Open a project first.';
     if (reference && !confirm('Replace the timing reference? Your project and saves will stay unchanged.')) return;
-    reference={date:new Date().toLocaleString(),data:EpisodeTime.snapshot(p)};
+    reference={offset:Production.layout(p).offset,date:new Date().toLocaleString(),data:EpisodeTime.snapshot(p)};
     info();
     try {
       localStorage.setItem(key,JSON.stringify(reference));
@@ -93,7 +93,7 @@ function bindIntegrity(project) {
     } catch { $('timingReport').textContent='Storage unavailable. Reference lasts only in this tab.'; }
   };
   $('checkTiming').onclick=()=>{
-    $('timingReport').textContent=reference ? EpisodeTime.compare(reference.data,EpisodeTime.snapshot(project())) :
+    $('timingReport').textContent=reference ? EpisodeTime.compare(reference.data,EpisodeTime.snapshot(project())) + (project().komaflowSequences || reference.offset ? "\nMain local timing compared independently. Global Intro offset " + (reference.offset||0) + " → " + Production.layout(project()).offset + " s." : "") :
       'Pin a timing reference first.';
   };
 }

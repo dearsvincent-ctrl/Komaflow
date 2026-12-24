@@ -1,5 +1,5 @@
 // Persistent values are plain seconds, gains, IDs and paths. Decoded PCM never enters a backup.
-function createMixer({project, stop, seek, time, toast, busy, readFile, redraw, edited}) {
+function createMixer({project, stop, seek, time, toast, busy, readFile, redraw, edited, engineOnly=false}) {
   const $ = id => document.getElementById(id);
   const types = {narration:'Narration', dialogue:'Dialogue', music:'Music', sfx:'Sound effects', ambience:'Ambience'};
   const colors = {narration:'#6654c5',dialogue:'#166b86',music:'#11725a',sfx:'#98491f',ambience:'#635377'};
@@ -195,7 +195,8 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw, 
     const a=project().audio||defaults();
     const end=Math.min(length(),block ? from+block.frames/block.rate : Infinity);
     const all=block?.clips || active();
-    const clips=all.filter(c=>start(c)+c.durationSec>from && start(c)<end);
+    const limit=c=>c[Production.region]?.limit??Infinity;
+    const clips=all.filter(c=>Math.min(limit(c),start(c)+c.durationSec)>from && start(c)<end);
     if (!clips.length) return null;
     if (!block) {
       context ??= new AudioContext({latencyHint:'interactive'});
@@ -209,6 +210,7 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw, 
     for (const {c} of jobs) {
       if (c[KomaVideo.source]) continue;
       const duration=peaks.get(c.file)?.duration;
+      if (!duration && engineOnly) continue;
       if (!duration) throw Error('Cannot play '+c.file+'. Replace or mute this clip in Audio.');
       if (c.offsetSec+c.durationSec>duration+.01)
         throw Error('Clip exceeds '+c.file+'. Shorten or replace it in Audio.');
@@ -220,6 +222,8 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw, 
       }
       const file=c.file;
       if (!held.has(file)) held.set(file,{pcm:await buffer(file),uses:0});
+      if (engineOnly && c.offsetSec+c.durationSec>held.get(file).pcm.duration+.01)
+        throw Error('Clip exceeds '+file+'. Shorten or replace it in Audio.');
       return held.get(file);
     }
     const horizon=block ? Infinity : 5;
@@ -238,11 +242,23 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw, 
       return Math.abs(x)<=.75 ? x : Math.sign(x)*(.75+.09*Math.tanh((Math.abs(x)-.75)/.09));
     });
     master.connect(limiter).connect(output);
+    const joins=new Map();
+    for (const r of project()[Production.regions]||[]) {
+      const bus=ctx.createGain(), points=[[-1,1]];
+      bus.gain.value=r.p.audio?.master??1;
+      const envelope=ctx.createGain();
+      if (r.audioIn) points.push([r.start,0],[r.start+r.audioIn,1]);
+      if (r.audioOut) points.push([r.end-r.audioOut,1],[r.end,0]);
+      bus.connect(envelope).connect(master);
+      const curve=r.p.audio?.ducking?duckCurve(all.filter(c=>c[Production.region]===r),a):null;
+      joins.set(r,{bus,envelope,points,curve});
+    }
+    const destination=v=>joins.get(v?.[Production.region])?.bus||master;
     const buses=new Map();
     for (const t of a.tracks) {
       const bus=ctx.createGain(), duck=ctx.createGain();
       bus.gain.value=t.volume;
-      bus.connect(duck).connect(master);
+      bus.connect(duck).connect(destination(t));
       buses.set(t.id,{bus,duck});
     }
     let origin, timer, closed=false, error;
@@ -263,7 +279,7 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw, 
     function schedule({c,t},entry) {
       const source=ctx.createBufferSource(), gain=ctx.createGain();
       source.buffer=entry.pcm;
-      source.connect(gain).connect(c[KomaVideo.source]?master:buses.get(c.trackId).bus);
+      source.connect(gain).connect(c[KomaVideo.source]?destination(c[KomaVideo.source]):buses.get(c.trackId).bus);
       entry.uses++;
       nodes.add(source);
       source.onended=()=>{
@@ -280,7 +296,7 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw, 
       automate(gain.gain,points,skip,when);
       const speed=c[KomaVideo.source]?.speed||1;
       source.playbackRate.value=speed;
-      source.start(when,c.offsetSec+skip*speed,(Math.min(c.durationSec,end-t)-skip)*speed);
+      source.start(when,c.offsetSec+skip*speed,(Math.min(c.durationSec,end-t,limit(c)-t)-skip)*speed);
     }
     let index=0;
     async function pump() {
@@ -300,8 +316,10 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw, 
       stream:record ? output.stream : null,
       begin() {
         origin=block ? 0 : ctx.currentTime+.025;
-        if (a.ducking) for (const t of a.tracks) {
-          if (t.kind==='music') automate(buses.get(t.id).duck.gain,curve,from,origin);
+        for (const j of joins.values()) automate(j.envelope.gain,j.points,from,origin);
+        for (const t of a.tracks) {
+          const duck=a.ducking?curve:joins.get(t[Production.region])?.curve;
+          if (duck && t.kind==='music') automate(buses.get(t.id).duck.gain,duck,from,origin);
         }
         while (index<jobs.length && jobs[index].t<=from+horizon) {
           const job=jobs[index++];
@@ -326,6 +344,8 @@ function createMixer({project, stop, seek, time, toast, busy, readFile, redraw, 
       }
     };
   }
+  if (engineOnly) return {rebuild,timeline:()=>timeline,prepare,offlineMix,hasAudio:()=>active().length>0,
+    panelStart,length,dispose:()=>context?.close()};
   const clip = () => mix().clips.find(c=>c.id===selectedClip);
   const current = () => mix().tracks.find(t=>t.id===selectedTrack) || mix().tracks[0];
   const files = () => (project().packageFiles || []).filter(f=>MediaStore.get(f.data)?.type.startsWith('audio/')||/^data:audio\//.test(f.data)||/\.(mp3|wav|ogg|m4a|opus|aac|flac)$/i.test(f.path));
