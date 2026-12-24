@@ -2,6 +2,10 @@
 
 ## MP4 compatibility
 
+[Release d0bb90b](https://github.com/dearsvincent-ctrl/Komaflow/commit/d0bb90b) is live after [Pages run 51638606792](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/51638606792). Hosted Chromium passed long and silent MP4 creation and repair, rejection of truncated input, cancellation, sequence, app audit, cache, Fast Export 2.0, sync and audio tests. Physical Android and YouTube acceptance remain open.
+
+Owner diagnostics confirmed a fragmented file with zero movie and media header durations and normal playback. A separate lossless remux restored the header durations. On a synthetic duration-matched fixture the hosted utility changed the movie duration from zero to 860.587 seconds and preserved all 20,654 video and 40,340 audio packets and their timestamps. The original production was never accessed.
+
 Two local synthetic runs measured 34.64 and 40.17 seconds with the old renderer and 35.39 and 33.55 seconds with the new renderer. Both drew 378 frames and reused 17,913. The progressive output used 5,536,274 bytes versus 4,121,105 bytes for the fragmented file, including reserved padding. These short, repetitive graphics and calibration signals are suitable for container tests only. They do not predict phone performance.
 
 The previous offline MP4 writer produced zero header durations and empty global sample tables while retaining playable media in fragments. New exports backfill a progressive index. Repair MP4 rebuilds that index in a new copy of a completed legacy export. No project data is loaded by the standalone tool. See [EXPORT.md](EXPORT.md) for details.

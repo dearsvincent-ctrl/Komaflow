@@ -2,6 +2,10 @@
 
 ## MP4 compatibility
 
+[Release d0bb90b](https://github.com/dearsvincent-ctrl/Komaflow/commit/d0bb90b) is live after [Pages run 51638606792](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/51638606792). Hosted Chromium passed long and silent MP4 creation and repair, rejection of truncated input, cancellation, sequence, app audit, cache, Fast Export 2.0, sync and audio tests. Physical Android and YouTube acceptance remain open.
+
+Owner diagnostics confirmed a fragmented file with zero movie and media header durations and normal playback. A separate lossless remux restored the header durations. On a synthetic duration-matched fixture the hosted utility changed the movie duration from zero to 860.587 seconds and preserved all 20,654 video and 40,340 audio packets and their timestamps. The original production was never accessed.
+
 Use [Repair MP4](https://dearsvincent-ctrl.github.io/Komaflow/repair.html) directly or from Export. Choose the old completed KomaFlow MP4 and download the new copy. No need to open the project or re-render. Verify recognition on Android before discarding any files. Keep original exports private. See [EXPORT.md](EXPORT.md) for supported layouts and diagnostics.
 
 Rollback reference is `692a301` on the local branch `stable-before-mp4-repair`. Reverting the application change restores the old fragmented output and removes the utility. Keep the working repair page available when mitigating any new exporter issues. No project schema or storage changes.
