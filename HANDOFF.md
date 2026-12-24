@@ -2,6 +2,8 @@
 
 ## Independent production sequences
 
+[Build b5fcd11](https://github.com/dearsvincent-ctrl/Komaflow/commit/b5fcd11) is [live](https://dearsvincent-ctrl.github.io/Komaflow/) after [Pages run 51532251949](https://github.com/dearsvincent-ctrl/Komaflow/actions/runs/51532251949). Fresh Chromium 156 profiles on the hosted site passed the sequence suite, Pages, mixed media, app audit, timing, editing, audio, render cache, export, restart and 209/500/1,000-panel recovery checks. The hosted sequence export matched the local frame count and onset bound. The separate browser recorder clock test showed picture cuts 41.33 and 31.79 ms ahead of the tones. Prefer Fast Export 2.0 for precise cuts. Physical Android acceptance is pending.
+
 Local regression passed on Chromium 156. The short 241-panel fixture retained exactly equal Main data through repeated Intro changes, disabling, removal, Outro edits, preview seeking, timeline and ZIP round trips, draft recovery and export. Its 24 fps Fast Export 2.0 render had 1,249 frames. Eleven decoded onsets were within one 48 kHz sample. Restored MP4 sides with source audio passed all three export modes. A separate 765-second Main with 241 panels and 242 clips passed local save and reload after an Intro edit. That longer case was not encoded.
 
 Retained JS heap after 100, 200 and 300 synthetic compositions measured 3,994,896, 4,004,196 and 4,004,280 bytes after garbage collection. This excludes codec and GPU memory. Separate recovery runs passed on 209, 500 and 1,000 panels including a 69 MiB audio asset in the 209-panel case. Physical Android tests remain open.
